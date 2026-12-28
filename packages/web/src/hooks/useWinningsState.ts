@@ -1,6 +1,5 @@
+import { useWallet } from "../lib/wallet";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { usePrivy } from "@privy-io/react-auth";
-import { useShieldedWallet } from "seismic-react";
 import {
   MarchMadnessPublicClient,
   MarchMadnessUserClient,
@@ -35,8 +34,7 @@ export interface WinningsState {
 }
 
 export function useWinningsState(): WinningsState {
-  const { authenticated } = usePrivy();
-  const { walletClient, publicClient } = useShieldedWallet();
+  const { authenticated, walletClient, publicClient } = useWallet();
 
   // ── Contract state ───────────────────────────────────────────────
   const [resultsPostedAt, setResultsPostedAt] = useState<bigint | null>(null);

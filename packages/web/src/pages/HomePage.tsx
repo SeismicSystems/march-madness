@@ -1,4 +1,4 @@
-import { usePrivy } from "@privy-io/react-auth";
+import { useWallet } from "../lib/wallet";
 
 import { BracketView } from "../components/BracketView";
 import { DeadlineCountdown } from "../components/DeadlineCountdown";
@@ -7,16 +7,14 @@ import { MobileBracketFooterControls } from "../components/MobileBracketFooterCo
 import { SubmitPanel } from "../components/SubmitPanel";
 import { useBracket } from "../hooks/useBracket";
 import { useContract } from "../hooks/useContract";
-import { useRequiredChain } from "../hooks/useRequiredChain";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useStats } from "../hooks/useStats";
 import { useTeamProbs } from "../hooks/useTeamProbs";
 import { useTournamentStatus } from "../hooks/useTournamentStatus";
 
 export function HomePage() {
-  const { authenticated } = usePrivy();
+  const { authenticated, chain: requiredChain } = useWallet();
   const contract = useContract();
-  const requiredChain = useRequiredChain();
   const bracket = useBracket(contract.walletAddress, !contract.isSessionHydrating);
   const { status: tournamentStatus } = useTournamentStatus();
   const { teamProbs } = useTeamProbs();

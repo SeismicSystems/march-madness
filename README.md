@@ -12,11 +12,23 @@ Aside from ripping a bunch of contracts from Jim: this whole thing was super obv
 
 ## How It Works
 
-1. **Connect** — Sign in with your Twitter, Discord, or other social account via Privy
+1. **Connect** — Connect the Seismic Wallet browser extension. On compatible networks, existing ECDSA users can also sign in via Privy.
 2. **Pick** — Fill out your 64-team bracket through our web interface
 3. **Submit** — Your bracket is encrypted on-chain using Seismic's shielded types. Nobody can see your picks until the deadline.
 4. **Compete** — After the bracket lock deadline, all brackets are revealed. As games are played, brackets are scored using jimpo's ByteBracket algorithm.
 5. **Win** — The entry (or entries) with the highest score split the prize pool equally.
+
+### Connecting a wallet
+
+For local testing, load the unpacked extension built by the wallet repo's
+`scripts/wallet dev` and select **Seismic Anvil**. The wallet preview tab
+cannot inject a provider. Click **Connect Seismic Wallet** and approve the
+site in the extension. Loading private picks before the deadline requires
+a separate signed-read approval. Disconnecting revokes site permissions.
+
+Leave `VITE_PRIVY_APP_ID` empty on the local post-quantum node. Setting it
+enables a secondary Privy login for legacy ECDSA users on ECDH networks.
+Seismic Wallet handles encryption and signing directly on both network types.
 
 ### Privacy
 
@@ -56,7 +68,7 @@ Two separate contracts for side pools alongside the main contest:
 | Smart Contracts | Seismic Solidity (ssolc) + sforge                                     |
 | Client Library  | TypeScript + seismic-viem                                             |
 | Frontend        | React + Vite + Tailwind + seismic-react                               |
-| Auth            | Privy (social login → embedded wallet)                                |
+| Auth            | Seismic Wallet (default) + optional Privy for legacy ECDSA accounts   |
 | Indexer         | Rust (event listener + backfill)                                      |
 | Server          | Rust (HTTP, serves indexed data + tournament status + forecasts)      |
 | Forecaster      | Rust (Monte Carlo multi-pool win probability simulator via Redis)     |

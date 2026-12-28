@@ -1,6 +1,6 @@
+import { useWallet } from "../lib/wallet";
 import { useRef, useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { usePrivy } from "@privy-io/react-auth";
 
 import { CONTEST_TITLE, FAUCET_URL } from "../lib/constants";
 import { truncateAddress } from "../lib/tournament";
@@ -8,7 +8,7 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import { useStats } from "../hooks/useStats";
 
 export function Header() {
-  const { login, logout, authenticated, user } = usePrivy();
+  const { login, logout, authenticated, address } = useWallet();
   const [copied, setCopied] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -16,7 +16,6 @@ export function Header() {
   const { totalEntries } = useStats();
   const location = useLocation();
 
-  const address = user?.wallet?.address;
 
   const copyAddress = () => {
     if (!address) return;
@@ -114,7 +113,7 @@ export function Header() {
                 onClick={login}
                 className="cursor-pointer px-4 py-2 text-sm rounded-lg bg-accent text-white hover:bg-accent-hover transition-colors font-medium"
               >
-                Connect
+                Connect Seismic Wallet
               </button>
             )}
           </div>
@@ -213,7 +212,7 @@ export function Header() {
                     }}
                     className="w-full cursor-pointer text-left px-4 py-2.5 text-sm text-accent font-medium hover:bg-bg-hover transition-colors"
                   >
-                    Connect
+                    Connect Seismic Wallet
                   </button>
                 )}
               </div>

@@ -1,6 +1,5 @@
+import { useWallet } from "../lib/wallet";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { usePrivy } from "@privy-io/react-auth";
-import { useShieldedWallet } from "seismic-react";
 import {
   MarchMadnessPublicClient,
   MarchMadnessUserClient,
@@ -22,8 +21,7 @@ export interface BracketScoringState {
 export function useBracketScoringState(
   targetAddress: string | undefined
 ): BracketScoringState {
-  const { authenticated } = usePrivy();
-  const { walletClient, publicClient } = useShieldedWallet();
+  const { authenticated, walletClient, publicClient } = useWallet();
 
   const [resultsPostedAt, setResultsPostedAt] = useState<bigint | null>(null);
   const [isScored, setIsScored] = useState(false);

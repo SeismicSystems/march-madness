@@ -1,5 +1,5 @@
 import { sanvil, seismicTestnetGcp2 } from "seismic-viem";
-import { http } from "viem";
+import { createPublicClient, http, type PublicClient } from "viem";
 
 import { createConfig } from "@privy-io/wagmi";
 import { QueryClient } from "@tanstack/react-query";
@@ -29,8 +29,17 @@ export const config = createConfig({
   // @ts-expect-error: privy wagmi typing mismatch
   chains: APP_CHAINS,
   transports: {
-    [sanvil.id]: http(),
+    [sanvil.id]: http(import.meta.env.VITE_RPC_URL || undefined),
     [seismicTestnet.id]: http(import.meta.env.VITE_RPC_URL),
   },
   ssr: false,
+});
+
+// Public reads are available even without an extension or a Privy app ID.
+// Legacy Seismic transaction formatters expect ECDSA r/s/yParity fields.
+// PQ transactions omit them, including in receipt replacement checks.
+const { formatters: _legacyFormatters, ...publicChain } = REQUIRED_CHAIN;
+export const publicClient: PublicClient = createPublicClient({
+  chain: publicChain,
+  transport: http(import.meta.env.VITE_RPC_URL || undefined),
 });
