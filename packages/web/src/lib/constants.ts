@@ -2,6 +2,7 @@ import { type Address } from "viem";
 import { sanvil } from "seismic-viem";
 import deployments from "@data/deployments.json";
 
+export const LOCAL_DEV = import.meta.env.DEV && import.meta.env.VITE_MM_LOCAL === "1";
 export const SEASON = "2027";
 
 // The checked-in addresses belong to the previous testnet contest.

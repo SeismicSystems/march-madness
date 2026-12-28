@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/.."
+case "${1:-}" in
+  dev) shift ;;
+  *) echo 'Usage: scripts/mm dev [--no-sync] [--no-open]'; exit 2 ;;
+esac
+# Re-enter after a fast-forward updates the dev tool or its dependencies.
+bun install
+result=0
+bun packages/localdev/src/dev/main.ts "$@" || result=$?
+if [[ "$result" != 75 ]]; then exit "$result"; fi
+export MM_RESTART=1
+exec scripts/mm dev "$@"

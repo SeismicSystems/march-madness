@@ -9,7 +9,7 @@ import {
 
 import { debugLog, useDebugValueChanges } from "./useDebugValueChanges";
 import { useTournamentTime } from "../components/TournamentClock";
-import { CONTRACT_ADDRESS, DEADLINE_DST_CORRECTION_SECONDS } from "../lib/constants";
+import { CONTRACT_ADDRESS, DEADLINE_DST_CORRECTION_SECONDS, LOCAL_DEV } from "../lib/constants";
 import { normalizeAddress } from "../lib/privyWallets";
 
 async function readNativeBalance(client: PublicClient, address: Address) {
@@ -191,7 +191,7 @@ export function useContract() {
     if (!mmPublic) return;
     try {
       const fee = await mmPublic.getEntryFee();
-      setEntryFeeDisplay(`${formatEther(fee)} testnet ETH`);
+      setEntryFeeDisplay(`${formatEther(fee)} ${LOCAL_DEV ? "local" : "testnet"} ETH`);
     } catch {
       // Contract might not be deployed yet
     }
