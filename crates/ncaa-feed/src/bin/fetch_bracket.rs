@@ -556,7 +556,9 @@ fn extract_game_teams(
             // Both teams come from First Four (unlikely but handle it).
             bail!("R64 game {bid} has 0 seeded teams — not supported");
         }
-        n => bail!("R64 game {bid} has {n} seeded teams, expected 1 or 2"),
+        n => {
+            bail!("R64 game {bid} has {n} seeded teams, expected 1 or 2");
+        }
     }
 }
 

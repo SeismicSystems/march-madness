@@ -17,10 +17,7 @@ import {
   GROUPS_CONTRACT_ADDRESS,
   SCORING_DURATION,
 } from "../lib/constants";
-
-function nowSeconds(): bigint {
-  return BigInt(Math.floor(Date.now() / 1000));
-}
+import { useTournamentTime } from "../components/TournamentClock";
 
 export interface GroupWinningsState {
   groupId: number | null;
@@ -134,8 +131,9 @@ export function useGroupWinningsState(
       ? resultsPostedAt + SCORING_DURATION
       : null;
 
-  const now = nowSeconds();
+  const now = useTournamentTime();
   const isWindowClosed =
+    now !== null &&
     resultsPostedAt !== null &&
     resultsPostedAt > 0n &&
     now >= (scoringWindowClosesAt ?? 0n);

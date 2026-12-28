@@ -10,15 +10,11 @@ import { usePrivy } from "@privy-io/react-auth";
 
 import { usePrivyWalletSelection } from "./usePrivyWalletSelection";
 import { debugLog, useDebugValueChanges } from "./useDebugValueChanges";
+import { useTournamentTime } from "../components/TournamentClock";
 import { CONTRACT_ADDRESS, DEADLINE_DST_CORRECTION_SECONDS } from "../lib/constants";
 import { normalizeAddress } from "../lib/privyWallets";
 
-/**
- * Fetch the on-chain submission deadline once. Returns `null` until the
- * chain value is available. Applies the DST correction so the UI displays
- * the intended 12:15 PM Eastern lock time (the on-chain value was computed
- * with EST but March 19 falls in EDT).
- */
+/** Fetch the deployment's submission deadline once, in Unix seconds. */
 function useSubmissionDeadline(
   mmPublic: MarchMadnessPublicClient | null,
 ): number | null {
@@ -157,19 +153,10 @@ export function useContract() {
     );
   }, [authenticated, publicClient, walletAddress, walletClient]);
 
-  // On-chain deadline (seconds), with hardcoded fallback
   const submissionDeadline = useSubmissionDeadline(mmPublic);
-
-  // Reactive: recalculate every second so the UI transitions at the right moment
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  // Before we know the chain deadline, assume locked (safe default —
-  // prevents accidental submissions while the value loads).
+  const now = useTournamentTime();
   const isBeforeDeadline =
-    submissionDeadline !== null ? now / 1000 < submissionDeadline : false;
+    submissionDeadline !== null && now !== null && now < submissionDeadline;
 
   // Fetch entry count
   const fetchEntryCount = useCallback(async () => {

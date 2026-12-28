@@ -250,8 +250,11 @@ export class MarchMadnessUserClient extends MarchMadnessPublicClient {
    * After deadline: uses transparent read (public).
    */
   async getMyBracket(opts: ReadOptions = {}): Promise<`0x${string}`> {
-    const deadline = await this.getSubmissionDeadline(opts);
-    const now = BigInt(Math.floor(Date.now() / 1000));
+    // Use the block being read, including historical reads and sanvil time jumps.
+    const [deadline, { timestamp: now }] = await Promise.all([
+      this.getSubmissionDeadline(opts),
+      this.publicClient.getBlock({ blockNumber: opts.blockNumber }),
+    ]);
 
     if (now < deadline) {
       // Before deadline: signed read (only msg.sender == account can read)

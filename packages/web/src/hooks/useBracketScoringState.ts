@@ -8,10 +8,7 @@ import {
 import type { Address } from "viem";
 
 import { CONTRACT_ADDRESS, SCORING_DURATION } from "../lib/constants";
-
-function nowSeconds(): bigint {
-  return BigInt(Math.floor(Date.now() / 1000));
-}
+import { useTournamentTime } from "../components/TournamentClock";
 
 export interface BracketScoringState {
   isScored: boolean;
@@ -80,10 +77,12 @@ export function useBracketScoringState(
       ? resultsPostedAt + SCORING_DURATION
       : null;
 
+  const now = useTournamentTime();
   const isWindowOpen =
+    now !== null &&
     resultsPostedAt !== null &&
     resultsPostedAt > 0n &&
-    nowSeconds() < (scoringWindowClosesAt ?? 0n);
+    now < (scoringWindowClosesAt ?? 0n);
 
   const canScore = isWindowOpen && !isScored && mmUser !== null;
 
