@@ -16,7 +16,6 @@ export function Header() {
   const { totalEntries } = useStats();
   const location = useLocation();
 
-
   const copyAddress = () => {
     if (!address) return;
     navigator.clipboard.writeText(address);

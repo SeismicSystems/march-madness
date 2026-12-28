@@ -9,10 +9,9 @@ import { useDisconnect } from "wagmi";
 
 import { debugLog, useDebugValueChanges } from "../hooks/useDebugValueChanges";
 import { usePrivyWalletSelection } from "../hooks/usePrivyWalletSelection";
-import { APP_CHAINS, REQUIRED_CHAIN, config, queryClient } from "./config";
-
-import { WalletProvider } from "./wallet";
 import { useRequiredChain } from "../hooks/useRequiredChain";
+import { APP_CHAINS, REQUIRED_CHAIN, config, queryClient } from "./config";
+import { WalletProvider } from "./wallet";
 
 export const Providers: React.FC<React.PropsWithChildren> = ({ children }) => {
   const appId = import.meta.env.VITE_PRIVY_APP_ID?.trim();
@@ -112,7 +111,9 @@ function PrivyWalletSync() {
       return;
     }
 
-    const syncKey = `${preferredWallet.address.toLowerCase()}:${preferredWallet.chainId ?? "unknown"}`;
+    const syncKey = `${preferredWallet.address.toLowerCase()}:${
+      preferredWallet.chainId ?? "unknown"
+    }`;
     if (lastSyncRef.current === syncKey) return;
     lastSyncRef.current = syncKey;
     debugLog("PrivyWalletSync setActiveWallet", {
@@ -143,18 +144,23 @@ function LegacySession({ children }: React.PropsWithChildren) {
   const { walletClient, loaded, error } = useShieldedWallet();
   const chain = useRequiredChain();
   // During wallet changes the previous signer can outlive the active account.
-  const matches = walletClient?.account.address.toLowerCase() === preferredWalletAddress;
+  const matches =
+    walletClient?.account.address.toLowerCase() === preferredWalletAddress;
   return (
-    <WalletProvider legacy={{
-      login,
-      logout,
-      authenticated,
-      ready: privyReady && walletsReady && (!authenticated || (matches && loaded)),
-      walletClient: matches && !chain.requiresChainSwitch ? walletClient : null,
-      address: preferredWalletAddress,
-      chain,
-      error,
-    }}>
+    <WalletProvider
+      legacy={{
+        login,
+        logout,
+        authenticated,
+        ready:
+          privyReady && (!authenticated || (walletsReady && matches && loaded)),
+        walletClient:
+          matches && !chain.requiresChainSwitch ? walletClient : null,
+        address: preferredWalletAddress,
+        chain,
+        error,
+      }}
+    >
       {children}
     </WalletProvider>
   );

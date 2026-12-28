@@ -3,6 +3,7 @@
 import {
   getPlaintextCalldata,
   getShieldedContract,
+  remapSeismicAbiInputs,
   type ShieldedContract,
   type ShieldedWalletClient,
 } from "seismic-viem";
@@ -30,7 +31,13 @@ export interface NativeWallet {
 
 export type GameWallet = NativeWallet | ShieldedWalletClient;
 
-type Actions<T extends Abi> = ShieldedContract<Transport, Address, T, Chain, Account>;
+type Actions<T extends Abi> = ShieldedContract<
+  Transport,
+  Address,
+  T,
+  Chain,
+  Account
+>;
 type WalletContract<T extends Abi> = Pick<
   Actions<T>,
   keyof Actions<T> & ("read" | "write" | "twrite")
@@ -48,7 +55,11 @@ export function getWalletContract<T extends Abi>(
   }
 
   const { provider, account, chainId } = client;
-  const tx = { from: account.address, to: address, chainId: numberToHex(chainId) };
+  const tx = {
+    from: account.address,
+    to: address,
+    chainId: numberToHex(chainId),
+  };
   const read: Record<string, unknown> = {};
   const write: Record<string, unknown> = {};
   const twrite: Record<string, unknown> = {};
@@ -60,41 +71,56 @@ export function getWalletContract<T extends Abi>(
     if (fn.stateMutability === "view" || fn.stateMutability === "pure") {
       read[functionName] = async (args: unknown[], opts: ReadOptions = {}) => {
         const data = encodeFunctionData({ abi, functionName, args });
-        const blockTag = opts.blockNumber == null ? "latest" : numberToHex(opts.blockNumber);
+        const blockTag =
+          opts.blockNumber == null ? "latest" : numberToHex(opts.blockNumber);
         const result = await provider.request({
           method: "seismic_call",
           params: [{ ...tx, data, abi, blockTag }],
         });
-        if (!isHex(result)) throw new Error("Invalid Seismic Wallet read result");
+        if (!isHex(result))
+          throw new Error("Invalid Seismic Wallet read result");
         return decodeFunctionResult({ abi, functionName, data: result });
       };
       continue;
     }
 
     // Never offer a transparent route for sbytes8 brackets or sbytes12 passwords.
-    const shielded = fn.inputs.some((input) => input.type.startsWith("sbytes"));
+    const shielded = remapSeismicAbiInputs(fn).inputs.some(
+      (input, i) => input.type !== fn.inputs[i].type,
+    );
     const actions = shielded ? write : twrite;
     actions[functionName] = async (
       first: unknown[] | WriteOptions = [],
       options: WriteOptions & { value?: bigint } = {},
     ) => {
       const args = Array.isArray(first) ? first : [];
-      const { gas, gasPrice, nonce, value } = Array.isArray(first) ? options : { ...options, ...first };
+      const { gas, gasPrice, nonce, value } = Array.isArray(first)
+        ? options
+        : { ...options, ...first };
       // Keep the original sbytes selector while ABI-encoding the bytes value.
-      const data = getPlaintextCalldata({ abi, address, functionName, args, chain: undefined });
+      const data = getPlaintextCalldata({
+        abi,
+        address,
+        functionName,
+        args,
+        chain: undefined,
+      });
       const hash = await provider.request({
         method: "eth_sendTransaction",
-        params: [{
-          ...tx,
-          data,
-          seismic: { shielded, abi },
-          ...(value != null && { value: numberToHex(value) }),
-          ...(gas != null && { gas: numberToHex(gas) }),
-          ...(gasPrice != null && { gasPrice: numberToHex(gasPrice) }),
-          ...(nonce != null && { nonce: numberToHex(nonce) }),
-        }],
+        params: [
+          {
+            ...tx,
+            data,
+            seismic: { shielded, abi },
+            ...(value != null && { value: numberToHex(value) }),
+            ...(gas != null && { gas: numberToHex(gas) }),
+            ...(gasPrice != null && { gasPrice: numberToHex(gasPrice) }),
+            ...(nonce != null && { nonce: numberToHex(nonce) }),
+          },
+        ],
       });
-      if (typeof hash !== "string" || !isHash(hash)) throw new Error("Invalid Seismic Wallet transaction hash");
+      if (typeof hash !== "string" || !isHash(hash))
+        throw new Error("Invalid Seismic Wallet transaction hash");
       return hash;
     };
   }
