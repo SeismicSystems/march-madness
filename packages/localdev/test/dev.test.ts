@@ -5,6 +5,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { scoreBracketPartial } from "@march-madness/client";
 import { impact, sync } from "../src/dev/sync";
+import { reusable } from "../src/dev/chain";
 import { results, replay } from "../src/dev/tournament";
 
 test("replay publishes only completed rounds and matches the real 2026 bracket", () => {
@@ -43,6 +44,30 @@ test("only compiler inputs trigger a contract build, including transitive Solidi
   expect(
     impact(["contracts/src/MarchMadness.sol", "packages/web/package.json"]),
   ).toBe("restart");
+});
+
+test("reuse requires matching code, parent and a live deployment", async () => {
+  const saved = {
+    address: "0x11",
+    build: "0xaa",
+    code: "0xbb",
+    hash: "0xcc",
+  } as const;
+  const live = async () => true;
+  expect(await reusable(saved, "0xaa", undefined, live)).toBe(true);
+  expect(await reusable(saved, "0xdd", undefined, live)).toBe(false);
+  expect(await reusable(saved, "0xaa", undefined, async () => false)).toBe(
+    false,
+  );
+  const groups = { ...saved, parent: "0x22" } as const;
+  expect(await reusable(groups, "0xaa", "0x22", live)).toBe(true);
+  expect(await reusable(groups, "0xaa", "0x33", live)).toBe(false);
+  // RPC outages must halt the refresh rather than trigger a new contest.
+  await expect(
+    reusable(saved, "0xaa", undefined, async () => {
+      throw Error("RPC unavailable");
+    }),
+  ).rejects.toThrow("RPC unavailable");
 });
 
 test("sync follows the same branch, only fast-forwards, and leaves local edits alone", async () => {

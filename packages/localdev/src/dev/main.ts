@@ -106,7 +106,7 @@ ${phase}${round} • lock ${new Date(Number(deadline) * 1000).toISOString()} •
   async function refresh(manual: boolean, reset = false) {
     const change = branch !== null && !reset ? await sync(root, branch) : null;
     if (change === "restart") return 75;
-    rebuild ||= manual || change === "build";
+    rebuild ||= (manual && !change) || change === "build";
     if (!rebuild && (await present(session.main))) {
       if (change) console.log("UI updated. Keeping the current contest.");
       return;
@@ -140,7 +140,7 @@ ${phase}${round} • lock ${new Date(Number(deadline) * 1000).toISOString()} •
     prompt: "mm › ",
   });
   let busy = false;
-  let timer: ReturnType<typeof setInterval>;
+
   async function run(line: string, automatic = false) {
     if (busy) {
       if (!automatic)
@@ -175,7 +175,7 @@ ${phase}${round} • lock ${new Date(Number(deadline) * 1000).toISOString()} •
   cli.on("line", (line) => void run(line));
   cli.on("SIGINT", () => cli.close());
   process.once("SIGTERM", () => cli.close());
-  timer = setInterval(() => void run("refresh", true), 30_000);
+  const timer = setInterval(() => void run("refresh", true), 30_000);
   cli.prompt();
   await new Promise<void>((done) => cli.once("close", () => done()));
   clearInterval(timer);

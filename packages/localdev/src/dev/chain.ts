@@ -131,6 +131,17 @@ export async function present(record: RecordOnChain) {
   );
 }
 
+// Constructor deadlines vary with every build. Compare the creation code and
+// stable links only, then verify that this chain still has the saved deployment.
+export async function reusable(
+  old: RecordOnChain | undefined,
+  build: Hex,
+  parent: Address | undefined,
+  verify = present,
+) {
+  return old?.build === build && old.parent === parent && (await verify(old));
+}
+
 export async function deploy(fresh = false): Promise<Session> {
   const owner = await verifyNode();
   const state: Manifest =
@@ -145,12 +156,7 @@ export async function deploy(fresh = false): Promise<Session> {
       .object;
     const build = keccak256(bytecode);
     const old = state[name];
-    if (
-      old &&
-      old.build === build &&
-      old.parent === parent &&
-      (await present(old))
-    ) {
+    if (old && (await reusable(old, build, parent))) {
       console.log(`Reusing ${name} at ${old.address}`);
       return old;
     }

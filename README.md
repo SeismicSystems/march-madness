@@ -2,7 +2,7 @@
 
 A private, on-chain NCAA March Madness bracket contest built on the [Seismic Network](https://seismic.systems) — where your bracket picks are hidden until the tournament starts.
 
-Hosted at [brackets.seismictest.net](https://brackets.seismictest.net)
+The [testnet site](https://brackets.seismictest.net) hosts the previous contest. Use [local testing](#local-testing) for 2027 development.
 
 ## Credits
 
@@ -126,20 +126,85 @@ docs/               — Technical docs, changeset log (auto-generated), prompt a
 - [Rust](https://rustup.rs) (for crates)
 - [sforge/sanvil](https://docs.seismic.systems/getting-started/installation) (Seismic dev tools)
 
-### Quick Start
+### Local testing
+
+Run both commands on the machine with your browser. In the wallet checkout, run
+`scripts/wallet dev`. Leave it running and load the extension as described
+[above](#connecting-a-wallet). In a clean March Madness checkout, install
+[Bun](https://bun.sh) and [mise](https://mise.jdx.dev), review the pinned
+tool configuration, then run from the repository root.
+
+```bash
+# First run
+git submodule update --init --recursive
+mise trust
+(cd contracts && mise trust)
+mise install
+
+# Each session
+scripts/mm dev
+```
+
+Open [localhost:5174](http://localhost:5174) and connect Seismic Wallet.
+The wallet demo can stay on port 5173. The launcher installs dependencies,
+verifies the wallet's dual-signature sanvil at `127.0.0.1:8545` on chain 31337,
+and uses unlocked development accounts. No .env, private key, Privy ID,
+Redis, or Rust services are needed. The read-only local API supplies entries,
+group membership, mirrors and results. Forecasts and the live NCAA feed are off.
+
+Push your development commits to the same branch the testing machine has
+checked out. Every 30 seconds the launcher fast-forwards from the matching
+branch on the trusted `origin` remote. It pauses sync if the checkout is dirty
+or diverged. Use `--no-sync` when editing locally and `--no-open` to keep the
+browser closed. Vite picks up UI changes directly. A launcher or dependency
+change restarts the tool.
+
+**Contest state survives UI changes and launcher restarts** while the wallet
+chain and `.mm-dev/deployment.json` survive. The launcher compares compiled
+creation bytecode, verifies deployed code and receipts, and replaces only
+changed or missing contracts. The groups contract also follows any new main
+address. Comments, tests, and unrelated contracts leave main entries intact.
+A wallet chain wipe or wallet dev shutdown discards its temporary chain.
+Use `refresh` to reconnect after starting the wallet again.
+
+Type one command at a time at the `mm ›` prompt. **`lock` and `post` advance
+the shared chain clock**, including for other apps. Use a disposable test wallet.
+
+| Command | Effect |
+| --- | --- |
+| `status` / `refresh` | Show progress or sync now and check the compiled contracts. |
+| `fund 0xAddress` | Send 10 local ETH to an extension account. The entry fee is 1 local ETH. |
+| `seed` | Add up to three sample picks using public transactions on unlocked accounts 1–3. |
+| `lock` | End the one-hour submission window and reveal brackets. |
+| `next` | Reveal one more round on the local leaderboard. Repeat up to six times. |
+| `results` / `results 0x…` | After lock, post all 63 winners on chain once. Defaults to the replay. Custom bytes8 must have bit 63 set. |
+| `score` | Score ungraded entries and paid groups while the scoring window is open. |
+| `post` | Complete remaining steps through scoring and advance seven days to open payouts. |
+| `reset` | Deploy a fresh contest, groups and mirror. Leave the wallet chain and its clock running. |
+| `quit` | Stop the local page and console. |
+
+Replay uses the [2026 NCAA men's bracket](https://www.ncaa.com/brackets/print/basketball-men/d1/2026)
+in the order of `bracketIds` from `data/2026/men/tournament.json`.
+Each pair in `results.json` holds the first and second team scores. The
+encoded winners are `0x9cdd5503fde9adfd`. Only the final results go on chain.
+
+### Standalone and legacy tools
+
+These commands use the original ECDH toolchain and separate deployments.
+Run them separately from the wallet's PQ session.
 
 ```bash
 # Copy env template and fill in values
 cp .env.example .env
 
 # Build & test contracts
-cd contracts && sforge test -vv
+(cd contracts && mise run test)
 
 # Install TS dependencies
 bun install
 
 # Run frontend dev server
-cd packages/web && bun dev
+(cd packages/web && bun dev)
 
 # Populate local state for development (spawns sanvil, deploys via sforge, populates brackets)
 bun p:pre                     # pre-submission (default): deploy with future deadline, no brackets
@@ -155,7 +220,7 @@ bun deploy:testnet
 
 ### Environment
 
-All environment variables live in a single `.env` file at the repo root. See `.env.example` for the full list. Vite loads from there via `envDir`, and the testnet deploy script sources it directly. The local populate script uses hardcoded anvil accounts — it does not need `DEPLOYER_PRIVATE_KEY`.
+For legacy and testnet tools, environment variables live in a single `.env` file at the repo root. See `.env.example` for the full list. Vite loads from there via `envDir`, and the testnet deploy script sources it directly. The local populate script uses hardcoded anvil accounts — it does not need `DEPLOYER_PRIVATE_KEY`.
 
 ## Deployment
 
