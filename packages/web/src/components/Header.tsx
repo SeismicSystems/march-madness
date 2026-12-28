@@ -2,7 +2,7 @@ import { useWallet } from "../lib/wallet";
 import { useRef, useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 
-import { CONTEST_TITLE, FAUCET_URL } from "../lib/constants";
+import { CONTEST_TITLE, FAUCET_URL, LOCAL_DEV } from "../lib/constants";
 import { truncateAddress } from "../lib/tournament";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useStats } from "../hooks/useStats";
@@ -82,14 +82,14 @@ export function Header() {
                 <span className="text-[10px] text-text-secondary">Brackets</span>
               </div>
             )}
-            <a
+            {!LOCAL_DEV && <a
               href={FAUCET_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="px-3 py-2 text-sm rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors"
             >
               Faucet
-            </a>
+            </a>}
             {authenticated && address && (
               <button
                 onClick={copyAddress}
@@ -184,7 +184,7 @@ export function Header() {
                     {copied ? "Copied!" : truncateAddress(address)}
                   </button>
                 )}
-                <a
+                {!LOCAL_DEV && <a
                   href={FAUCET_URL}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -192,7 +192,7 @@ export function Header() {
                   className="block px-4 py-2.5 text-sm text-text-secondary hover:bg-bg-hover transition-colors"
                 >
                   Faucet
-                </a>
+                </a>}
                 {authenticated ? (
                   <button
                     onClick={() => {

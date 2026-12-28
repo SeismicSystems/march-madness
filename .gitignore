@@ -21,3 +21,6 @@ data/*/plots/
 data/cache
 
 contracts/broadcast/
+
+# Local wallet chain deployments
+.mm-dev/

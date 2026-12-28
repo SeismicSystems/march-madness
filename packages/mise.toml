@@ -34,7 +34,7 @@ run = [
 [tasks.test]
 description = "Run package tests"
 depends = ["install"]
-run = "cd ../packages/client && bun test"
+run = ["cd ../packages/client && bun test", "cd ../packages/localdev && bun test test/dev.test.ts"]
 
 [tasks.ci]
 description = "Run full packages CI"
