@@ -828,6 +828,45 @@ mod tests {
         }
     }
 
-    // Encoding parity test (contract-correct ↔ legacy) lives in
-    // seismic-march-madness/src/scoring.rs::golden_vectors_encoding_parity.
+    #[test]
+    fn golden_vectors_match_named_teams_and_completed_simulations() {
+        use seismic_march_madness::{GameStatus, TournamentStatus};
+
+        let mut tournament = Tournament::new();
+        tournament.setup_tournament(
+            crate::load_teams_for_year(None, 2026).unwrap(),
+            &BracketConfig::for_year(2026),
+        );
+        for v in load_vectors()["brackets"].as_array().unwrap() {
+            let hex = v["hex"].as_str().unwrap();
+            let mut teams: Vec<_> = tournament
+                .games
+                .iter()
+                .flat_map(|g| [g.team1.team.clone(), g.team2.team.clone()])
+                .collect();
+            let mut games = Vec::new();
+            for (i, pick) in v["picks"].as_array().unwrap().iter().enumerate() {
+                let first_won = pick.as_bool().unwrap();
+                teams.push(teams[2 * i + usize::from(!first_won)].clone());
+                let mut game = GameStatus::upcoming(i as u8);
+                game.status = GameState::Final;
+                game.winner = Some(first_won);
+                games.push(game);
+            }
+            let bracket = Bracket::new(teams.split_off(64));
+            assert_eq!(bracket.to_byte_bracket(&tournament.games), hex);
+            assert_eq!(
+                Bracket::from_byte_bracket(hex, &tournament.games).picks,
+                bracket.picks
+            );
+
+            let status = TournamentStatus {
+                games,
+                updated_at: None,
+            };
+            let simulated =
+                tournament.simulate_tournament_bb_with_status(&status, &mut rand::rng());
+            assert_eq!(crate::format_bb(simulated), hex);
+        }
+    }
 }

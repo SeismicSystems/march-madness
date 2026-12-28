@@ -96,10 +96,15 @@ pub fn score_bracket_with_mask(bracket: u64, results: u64, mut filter: u64) -> u
     points
 }
 
-/// Parse a hex string (0x-prefixed or bare) into u64 bracket bits.
+/// Parse a bytes8 bracket (0x-prefixed or bare), rejecting uninitialized entries.
 pub fn parse_bracket_hex(hex: &str) -> Option<u64> {
     let stripped = hex.strip_prefix("0x").unwrap_or(hex);
-    u64::from_str_radix(stripped, 16).ok()
+    if stripped.len() != 16 {
+        return None;
+    }
+    u64::from_str_radix(stripped, 16)
+        .ok()
+        .filter(|bits| bits & SENTINEL_BIT != 0)
 }
 
 #[cfg(test)]
@@ -189,12 +194,12 @@ mod tests {
 
         for v in brackets {
             let name = v["name"].as_str().unwrap();
-            let legacy_hex = v["hex"].as_str().unwrap();
+            let hex = v["hex"].as_str().unwrap();
             let picks = v["picks"].as_array().unwrap();
 
             let pick_bools: Vec<bool> = picks.iter().map(|p| p.as_bool().unwrap()).collect();
             let contract_bits = encode_picks(&pick_bools);
-            let expected_bits = parse_bracket_hex(legacy_hex).unwrap();
+            let expected_bits = parse_bracket_hex(hex).unwrap();
 
             assert_eq!(
                 contract_bits, expected_bits,
@@ -222,20 +227,25 @@ mod tests {
             let actual_score = score_bracket(bracket, results);
             assert_eq!(
                 actual_score, expected_score,
-                "Legacy scoring mismatch for '{}': bracket={}, results={}",
+                "Scoring mismatch for '{}': bracket={}, results={}",
                 description, bracket_hex, results_hex
             );
 
-            // score_bracket_legacy reverses to contract-correct first.
-            // Verify it produces a consistent score (same as direct contract-correct).
-            let contract_bracket = reverse_game_bits(bracket);
-            let contract_results = reverse_game_bits(results);
-            let contract_score = score_bracket(contract_bracket, contract_results);
-            let legacy_api_score = score_bracket_legacy(bracket, results);
+            let status = crate::test_util::fully_final_status(results);
             assert_eq!(
-                legacy_api_score, contract_score,
-                "score_bracket_legacy should equal direct contract-correct scoring for '{}'",
-                description
+                crate::compute_current_score(bracket, &status),
+                expected_score
+            );
+            assert_eq!(
+                crate::compute_max_possible(bracket, &status),
+                expected_score
+            );
+
+            let legacy_bracket = reverse_game_bits(bracket);
+            let legacy_results = reverse_game_bits(results);
+            assert_eq!(
+                score_bracket_legacy(legacy_bracket, legacy_results),
+                expected_score
             );
         }
     }
@@ -269,20 +279,11 @@ mod tests {
             let expected_valid = vt["valid"].as_bool().unwrap();
             let reason = vt["reason"].as_str().unwrap();
 
-            if let Some(bits) = parse_bracket_hex(hex) {
-                let has_sentinel = (bits >> 63) & 1 == 1;
-                assert_eq!(
-                    has_sentinel, expected_valid,
-                    "Validation mismatch for '{}' ({}): expected valid={}",
-                    hex, reason, expected_valid
-                );
-            } else {
-                assert!(
-                    !expected_valid,
-                    "Parse failed for '{}' but expected valid",
-                    hex
-                );
-            }
+            assert_eq!(
+                parse_bracket_hex(hex).is_some(),
+                expected_valid,
+                "{hex}: {reason}"
+            );
         }
     }
 

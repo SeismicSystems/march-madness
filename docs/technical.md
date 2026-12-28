@@ -2,44 +2,35 @@
 
 ## Bracket Encoding (ByteBracket)
 
-A complete NCAA tournament bracket is encoded as a single `bytes8` value (64 bits) — identical to jimpo's original encoding:
-- **Bit 63** (MSB): sentinel — MUST be 1 to distinguish submitted brackets from uninitialized storage
-- **Bits 62-0**: 63 game outcomes (0 = higher seed / team1 wins, 1 = lower seed / team2 wins)
+A complete bracket is a `bytes8` value written as `0x` and 16 hex digits. Number the bits from the right, starting at zero. Game `i` belongs in bit `i`. The leftmost bit is always set to distinguish a submitted bracket from an empty entry.
 
-### Bit Layout
+| Numeric bits | Round |
+| --- | --- |
+| 0–31 | Round of 64 |
+| 32–47 | Round of 32 |
+| 48–55 | Sweet 16 |
+| 56–59 | Elite Eight |
+| 60–61 | Final Four |
+| 62 | Championship |
+| 63 | Sentinel |
+
+A set bit picks the first team. A clear bit picks the second team. Teams stay in bracket order regardless of seed. After the first round, the first team comes from the earlier feeder game. For example, bit 32 chooses between the winner of game 0 (set) and the winner of game 1 (clear).
+
+- `0x8000000000000001` picks the first team in game 0 only.
+- `0xc000000000000000` picks the first team in the championship only.
+- `0x9cdd5503fde9adfd` encodes the completed 2026 men's tournament. Michigan beat UConn in the final.
+
+Solidity, Rust and TypeScript tests read [the same cases](../data/test-vectors/bracket-vectors.json). Reversing the 63 game bits preserves the sentinel, so format checks and self-scoring alone cannot detect a reversal. Only the V1 migration should reverse existing values.
+
+### Team ordering
+
+Use the order of `regions` in the tournament file, then the following seed order within each region.
 
 ```
-bytes8 (64 bits):
-  Bit 63:     MSB sentinel — must be 1
-  Bits 62-31: Round of 64 (32 games)
-  Bits 30-15: Round of 32 (16 games)
-  Bits 14-7:  Sweet 16 (8 games)
-  Bits 6-3:   Elite 8 (4 games)
-  Bits 2-1:   Final Four (2 games)
-  Bit 0:      Championship (1 game)
+[1, 16, 8, 9, 5, 12, 4, 13, 6, 11, 3, 14, 7, 10, 2, 15]
 ```
 
-This is jimpo's original `bytes8` encoding with one addition: we repurpose the MSB (bit 63) as a sentinel. In jimpo's version the MSB was always set to 1 as a non-zero guarantee, but wasn't explicitly validated. We require it to equal 1 on submission so we can distinguish real brackets from uninitialized mapping entries (which return all zeros). On Seismic, brackets are stored as `sbytes8` (shielded) to hide picks until the deadline.
-
-### Team Ordering
-
-Teams are arranged in 4 regions of 16, following the standard NCAA bracket seeding:
-```
-Seed order within each region: [1, 16, 8, 9, 5, 12, 4, 13, 6, 11, 3, 14, 7, 10, 2, 15]
-```
-
-Region order: East (0-15), West (16-31), South (32-47), Midwest (48-63)
-
-Note: region order and seed ordering within regions may vary year to year — the array order in the tournament data file is what matters.
-
-First-round matchups are adjacent pairs: team 0 vs team 1 (1-seed vs 16-seed), team 2 vs team 3 (8-seed vs 9-seed), etc.
-
-### Final Four Pairings (2026)
-
-- Semifinal 1: East winner vs West winner
-- Semifinal 2: South winner vs Midwest winner
-
-Note: these pairings are placeholder seed data for 2026 — the NCAA hasn't officially announced them yet. They change year to year.
+The [2026 fixture](../data/2026/men/tournament.json) pairs East with South and West with Midwest. Use `cargo run --bin compute-results -- --year 2026` to reproduce the results from the NCAA API. The command requires 63 final games and checks the advancing teams against their feeders before printing a value for `submitResults`.
 
 ## Scoring (from jimpo's ByteBracket)
 
@@ -56,7 +47,7 @@ Champion  |   1   |     32        |    32
 Total     |  63   |               |   192
 ```
 
-A pick in round N only scores if the feeder picks in round N-1 were also correct.
+Each correct winning team earns points. If a team is eliminated, every later pick for that team loses its points. An incorrect pick for its opponent has no effect.
 
 ## Contract Lifecycle
 
@@ -104,49 +95,27 @@ Three access levels:
 
 ## Bracket Decode Formats
 
-### JSON (default decode format)
+The TypeScript function `decodeBracket` accepts a bracket hex value and 64 team names. It returns each game's winner, the champion and runner-up, and the winners of each named round. For the 2026 results, these fields include the following values.
 
 ```json
 {
-  "champion": {"name": "Duke", "seed": 1, "region": "East"},
-  "runnerUp": {"name": "Houston", "seed": 2, "region": "Midwest"},
-  "finalFour": [
-    {"name": "Michigan", "seed": 1, "region": "West"},
-    {"name": "Alabama", "seed": 4, "region": "South"}
-  ],
-  "eliteEight": [...],
-  "sweetSixteen": [...],
-  "roundOf32": [...],
-  "games": [
-    {"round": 0, "game": 0, "winner": "Duke", "loser": "Washington"},
-    ...
-  ]
+  "champion": "Michigan",
+  "runnerUp": "UConn",
+  "finalFour": ["UConn", "Michigan"],
+  "eliteEight": ["UConn", "Illinois", "Arizona", "Michigan"]
 }
 ```
 
-### Human-Readable (helper function)
+Use `getFinalFourSummary` to get both semifinal matchups. The four participants are the winners of the Elite Eight. The helper `formatBracketLines` lists all 64 teams by the round reached, starting with the champion.
 
-```
-[
-  "(1) Duke - Champion",
-  "(2) Houston - plays in Championship",
-  "(1) Michigan - Final Four",
-  "(4) Alabama - Final Four",
-  "(3) Purdue - Elite 8",
-  ...
-]
-```
-
-Ordered by achievement depth (Champion → Final Four → Elite 8 → Sweet 16 → Round of 32).
-
-## Tournament Data File (`data/mens-2026.json`)
+## Tournament Data File (`data/2026/men/tournament.json`)
 
 This single JSON file is the source of truth for all tournament configuration. It extends jimpo's original format (`name`, `teams: [{name}]`, `regions`) with additional fields for clarity:
 
 ```json
 {
   "name": "NCAA Men's Basketball 2026",
-  "regions": ["East", "West", "South", "Midwest"],
+  "regions": ["East", "South", "West", "Midwest"],
   "teams": [
     {"name": "Duke", "seed": 1, "region": "East", "abbrev": "DUKE"},
     ...
@@ -154,8 +123,7 @@ This single JSON file is the source of truth for all tournament configuration. I
 }
 ```
 
-- **`seed`**, **`region`**, **`abbrev`** are convenience metadata for UI display and human readability.
-- **The only thing that matters for on-chain encoding is the array order.** Teams are listed in jimpo's canonical order: 4 regions × 16 teams each, seeded `[1, 16, 8, 9, 5, 12, 4, 13, 6, 11, 3, 14, 7, 10, 2, 15]` within each region. The contract and ByteBracket scoring care only about the index position of each team (0–63), not the metadata fields.
+The client and simulator use `region` and `seed` to place each team. `abbrev` affects only its displayed name. The contract receives the packed game outcomes.
 
 ## Local Development: Populate Script
 

@@ -6,7 +6,7 @@ export interface GameStatus {
   status: "upcoming" | "live" | "final";
   /** Basketball score (only for live/final games). */
   score?: { team1: number; team2: number };
-  /** true = team1 (higher seed) won. Only set for final games. */
+  /** true = the first team or first feeder won. Only set for final games. */
   winner?: boolean;
   /** Probability that team1 wins (0-1). For live/upcoming games. */
   team1WinProbability?: number;

@@ -10,8 +10,7 @@
 use std::collections::HashMap;
 
 use eyre::{bail, eyre};
-use seismic_march_madness::{encode_picks, score_bracket};
-use tracing::debug;
+use seismic_march_madness::encode_picks;
 
 use crate::api::{Pick, Slot};
 use crate::names::NameResolver;
@@ -116,6 +115,9 @@ pub fn encode_bracket(
             .ok_or_else(|| eyre!("no winner recorded for slot {}", slot_id))?;
         let lo = matchup.top_pos.min(matchup.bottom_pos);
         let hi = matchup.top_pos.max(matchup.bottom_pos);
+        if *winner != lo && *winner != hi {
+            bail!("pick for slot {slot_id} is not a participant in that matchup");
+        }
         matchup_lookup.insert((lo, hi), *winner);
     }
 
@@ -169,16 +171,6 @@ pub fn encode_bracket(
         .unwrap_or("Unknown")
         .to_string();
 
-    // Sanity check: self-score must be 192
-    let self_score = score_bracket(bits, bits);
-    if self_score != 192 {
-        bail!(
-            "bracket self-score is {} (expected 192) — encoding error",
-            self_score
-        );
-    }
-    debug!("bracket 0x{:016x} self-scores 192 ✓", bits);
-
     Ok((bits, champion_name))
 }
 
@@ -190,6 +182,66 @@ pub fn format_bracket_hex(bits: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn yahoo_order_cannot_reverse_the_bracket() {
+        use crate::api::{EditorialGame, SlotTeam};
+        use seismic_march_madness::{ROUND_SIZES, TournamentData, get_teams_in_bracket_order};
+
+        let tournament = TournamentData::embedded(2026);
+        let teams: Vec<_> = get_teams_in_bracket_order(&tournament)
+            .into_iter()
+            .enumerate()
+            .map(|(i, name)| (i.to_string(), name))
+            .collect();
+        let resolver = NameResolver::new(&tournament, &teams).unwrap();
+        let mut slots = Vec::new();
+        let mut picks = Vec::new();
+        let mut winners = Vec::new();
+        // Always select the first side except in the championship. Present
+        // the teams, feeder slots and full list of games in reverse order.
+        for (round, count) in ROUND_SIZES.into_iter().enumerate() {
+            for _ in 0..count {
+                let i = slots.len();
+                let slot_id = i.to_string();
+                let mut slot = Slot {
+                    slot_id: slot_id.clone(),
+                    region_id: String::new(),
+                    round_id: (round + 1).to_string(),
+                    previous_slot_ids: vec![],
+                    editorial_game: None,
+                };
+                let winner = if round == 0 {
+                    let team = |index: usize| SlotTeam {
+                        editorial_team_key: index.to_string(),
+                    };
+                    slot.editorial_game = Some(EditorialGame {
+                        bracket_top_team: team(2 * i + 1),
+                        bracket_bottom_team: team(2 * i),
+                    });
+                    2 * i
+                } else {
+                    let first = 2 * (i - 32);
+                    slot.previous_slot_ids = vec![(first + 1).to_string(), first.to_string()];
+                    winners[first + usize::from(i == 62)]
+                };
+                winners.push(winner);
+                slots.push(slot);
+                picks.push(Pick {
+                    slot_id,
+                    selected_team_key: winner.to_string(),
+                });
+            }
+        }
+        slots.reverse();
+        let (bits, champion) = encode_bracket(&slots, &picks, &resolver).unwrap();
+        assert_eq!(bits, 0xbfff_ffff_ffff_ffff);
+        assert_eq!(champion, "Arizona");
+
+        // An eliminated team in the final must not silently select team2.
+        picks[62].selected_team_key = "1".to_string();
+        assert!(encode_bracket(&slots, &picks, &resolver).is_err());
+    }
 
     #[test]
     fn test_format_bracket_hex() {

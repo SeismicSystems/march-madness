@@ -45,17 +45,14 @@ describe("pairwiseOr", () => {
 
 describe("scoreBracket (full)", () => {
   test("identical bracket and results scores max (192)", () => {
-    // Chalky bracket — all higher seeds win = MSB sentinel + all 1s for first 63 bits
-    const chalky = "0xfffffffffffffffe" as `0x${string}`;
+    const chalky = "0xffffffffffffffff" as `0x${string}`;
     const score = scoreBracket(chalky, chalky);
     expect(score).toBe(192);
   });
 
   test("completely wrong bracket scores 0", () => {
-    // Bracket: all team1 wins (bits 1-62 = 1, bit 0 = 0)
-    const allTeam1 = "0xfffffffffffffffe" as `0x${string}`;
-    // Results: all team2 wins (bits 1-62 = 0, bit 0 = 1) — every game bit differs
-    const allTeam2 = "0x8000000000000001" as `0x${string}`;
+    const allTeam1 = "0xffffffffffffffff";
+    const allTeam2 = "0x8000000000000000";
     const score = scoreBracket(allTeam1, allTeam2);
     expect(score).toBe(0);
   });
@@ -121,7 +118,7 @@ describe("scoreBracketPartial", () => {
 
   // ── Elimination cascade tests (issue #116) ──
   //
-  // Key: 0xfffffffffffffffe picks team1 for games 0-61 and team2 for game 62.
+  // Key: 0xbfffffffffffffff picks team1 for games 0-61 and team2 for game 62.
   // Tournament tree feeders (game → feeder for bracket's picked team):
   //   Game 32 (R32 pos 0) picks team1 → feeder = game 0
   //   Game 48 (S16 pos 0) picks team1 → feeder = game 32
@@ -297,6 +294,15 @@ describe("golden vectors: scoring", () => {
         st.results as `0x${string}`,
       );
       expect(score).toBe(st.expectedScore);
+
+      const results = vectors.brackets.find((v: { hex: string }) => v.hex === st.results);
+      const games = results.picks.map((winner: boolean, gameIndex: number) => ({
+        gameIndex, status: "final", winner,
+      }));
+      expect(scoreBracketPartial(st.bracket, { games })).toEqual({
+        current: st.expectedScore,
+        maxPossible: st.expectedScore,
+      });
     });
   }
 

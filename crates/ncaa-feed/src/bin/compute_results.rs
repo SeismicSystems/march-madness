@@ -10,9 +10,9 @@ use std::collections::HashMap;
 
 use clap::Parser;
 use eyre::{Context, Result, ensure};
-use ncaa_api::{BracketGame, Championship, NcaaClient};
-use seismic_march_madness::scoring::{SENTINEL_BIT, score_bracket};
-use tracing::{info, warn};
+use ncaa_api::{BracketGame, BracketTeam, Championship, NcaaClient};
+use seismic_march_madness::scoring::{encode_picks, score_bracket};
+use tracing::info;
 
 fn current_year() -> i32 {
     chrono::Utc::now().date_naive().year()
@@ -74,6 +74,7 @@ fn round_name(game_index: u8) -> &'static str {
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
@@ -95,9 +96,6 @@ async fn main() -> Result<()> {
 
     let (results_hex, results_u64) = compute_results(&champ, &args)?;
 
-    // Output the hex (primary output — can be captured by scripts).
-    println!("{results_hex}");
-
     // Verification against a known bracket.
     if let Some(ref verify_hex) = args.verify_against {
         let bracket = seismic_march_madness::scoring::parse_bracket_hex(verify_hex)
@@ -106,7 +104,49 @@ async fn main() -> Result<()> {
         eprintln!("\nVerification: score({verify_hex}, {results_hex}) = {score}/192");
     }
 
+    // Keep stdout machine-readable and emit nothing on error.
+    println!("{results_hex}");
     Ok(())
+}
+
+/// The top team defines the first round. In later rounds, team1
+/// is always the winner of the first feeder, even if the API swaps sides.
+fn winner_and_pick<'a>(
+    game: &'a BracketGame,
+    feeders: Option<[&str; 2]>,
+) -> Result<(&'a BracketTeam, bool)> {
+    let bid = game.bracket_position_id;
+    ensure!(
+        game.game_state == "F" || game.game_state.eq_ignore_ascii_case("final"),
+        "game {bid} is not final"
+    );
+    let [a, b] = game.teams.as_slice() else {
+        eyre::bail!("game {bid} must have two teams");
+    };
+    ensure!(
+        a.is_winner != b.is_winner,
+        "game {bid} must have exactly one winner"
+    );
+    ensure!(
+        !a.seoname.is_empty() && !b.seoname.is_empty() && a.seoname != b.seoname,
+        "game {bid} needs two distinct team IDs"
+    );
+    let winner = if a.is_winner { a } else { b };
+    let first_won = if let Some([first, second]) = feeders {
+        ensure!(
+            (a.seoname == first && b.seoname == second)
+                || (a.seoname == second && b.seoname == first),
+            "game {bid} teams do not match their feeder winners"
+        );
+        winner.seoname == first
+    } else {
+        ensure!(
+            a.is_top != b.is_top,
+            "game {bid} has ambiguous bracket positions"
+        );
+        winner.is_top
+    };
+    Ok((winner, first_won))
 }
 
 /// Compute results bytes8 from a completed NCAA bracket.
@@ -172,38 +212,20 @@ fn compute_results(champ: &Championship, args: &Args) -> Result<(String, u64)> {
         bracket_ids.len()
     );
 
-    // 4. For each game, determine who won (team1 = is_top team).
-    let mut results: u64 = SENTINEL_BIT;
-    let mut final_count = 0u8;
-    let mut undecided = Vec::new();
-
+    // A missing result cannot be represented by a zero bit. Zero means team2 won.
+    let mut picks = Vec::with_capacity(63);
+    let mut winners: Vec<&str> = Vec::with_capacity(63);
     for (game_index, &bid) in bracket_ids.iter().enumerate() {
         let game = games_by_bid.get(&bid).ok_or_else(|| {
             eyre::eyre!("bracket game {bid} not found for game_index {game_index}")
         })?;
-
-        // Find the winning team.
-        let winners: Vec<_> = game.teams.iter().filter(|t| t.is_winner).collect();
-
-        if winners.len() != 1 {
-            if game.game_state == "FINAL" || game.game_state == "final" {
-                warn!(
-                    "game {game_index} (bid {bid}) is FINAL but has {} winners",
-                    winners.len()
-                );
-            }
-            undecided.push(game_index as u8);
-            continue;
-        }
-
-        let winner = winners[0];
-        final_count += 1;
-
-        // team1 = is_top. If the winning team is_top, set the bit.
-        let team1_won = winner.is_top;
-        if team1_won {
-            results |= 1u64 << game_index;
-        }
+        // Game 32 consumes winners 0 and 1, through game 62 consuming 60 and 61.
+        let feeders = game_index
+            .checked_sub(32)
+            .map(|offset| [winners[2 * offset], winners[2 * offset + 1]]);
+        let (winner, team1_won) = winner_and_pick(game, feeders)?;
+        picks.push(team1_won);
+        winners.push(&winner.seoname);
 
         if args.verbose {
             let round = round_name(game_index as u8);
@@ -234,44 +256,50 @@ fn compute_results(champ: &Championship, args: &Args) -> Result<(String, u64)> {
         }
     }
 
-    if !undecided.is_empty() {
-        eprintln!(
-            "\nWARNING: {} game(s) have no winner yet: {:?}",
-            undecided.len(),
-            undecided
-        );
-        eprintln!("The tournament may not be complete. Results will be partial.");
-    }
+    let results = encode_picks(&picks);
+    let hex = format!("0x{results:016x}");
+    eprintln!("63/63 games decided");
 
-    eprintln!("\n{final_count}/63 games decided");
-
-    let hex = format!("0x{:016x}", results);
-
-    // Self-score sanity check.
-    let self_score = score_bracket(results, results);
-    eprintln!("Results: {hex}  (self-score: {self_score}/192)");
-
-    if self_score != 192 {
-        warn!("self-score is not 192 — this should never happen for valid results");
-    }
-
-    // Print Final Four / Championship summary.
-    if final_count >= 60 {
-        eprintln!();
-        for gi in [60u8, 61, 62] {
-            let bid = bracket_ids[gi as usize];
-            if let Some(game) = games_by_bid.get(&bid)
-                && let Some(winner) = game.teams.iter().find(|t| t.is_winner)
-            {
-                let round = round_name(gi);
-                eprintln!(
-                    "  {round}: {} ({})",
-                    winner.name_short,
-                    winner.seed.unwrap_or(0)
-                );
-            }
-        }
+    for gi in [60u8, 61, 62] {
+        eprintln!("  {}: {}", round_name(gi), winners[gi as usize]);
     }
 
     Ok((hex, results))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_game() -> BracketGame {
+        serde_json::from_value(serde_json::json!({
+            "bracketPositionId": 301, "sectionId": 1, "gameState": "F",
+            "teams": [
+                {"seoname": "duke", "isTop": true, "isWinner": true},
+                {"seoname": "tcu", "isTop": false, "isWinner": false}
+            ]
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn first_round_uses_bracket_side_and_later_rounds_follow_feeders() {
+        let game = sample_game();
+        assert!(winner_and_pick(&game, None).unwrap().1);
+        assert!(!winner_and_pick(&game, Some(["tcu", "duke"])).unwrap().1);
+        assert!(winner_and_pick(&game, Some(["tcu", "siena"])).is_err());
+    }
+
+    #[test]
+    fn incomplete_and_ambiguous_games_cannot_be_encoded() {
+        let mut game = sample_game();
+        game.game_state = "I".into();
+        assert!(winner_and_pick(&game, None).is_err());
+        game.game_state = "F".into();
+        game.teams[0].is_winner = false;
+        assert!(winner_and_pick(&game, None).is_err());
+        game.teams[0].is_winner = true;
+        game.teams[1].is_winner = true;
+        assert!(winner_and_pick(&game, None).is_err());
+    }
 }
