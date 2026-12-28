@@ -1,6 +1,5 @@
+import { useWallet } from "../lib/wallet";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { usePrivy } from "@privy-io/react-auth";
-import { useShieldedWallet } from "seismic-react";
 import {
   BracketGroupsPublicClient,
   BracketGroupsUserClient,
@@ -42,8 +41,7 @@ export interface GroupWinningsState {
 export function useGroupWinningsState(
   slug: string | undefined
 ): GroupWinningsState {
-  const { authenticated } = usePrivy();
-  const { walletClient, publicClient } = useShieldedWallet();
+  const { authenticated, walletClient, publicClient } = useWallet();
 
   // ── State ────────────────────────────────────────────────────────
   const [groupId, setGroupId] = useState<number | null>(null);

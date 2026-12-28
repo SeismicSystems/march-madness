@@ -1,5 +1,5 @@
+import { useWallet } from "../lib/wallet";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePrivy } from "@privy-io/react-auth";
 
 import { useIsMobile } from "../hooks/useIsMobile";
 import type { UseContractReturn } from "../hooks/useContract";
@@ -47,7 +47,7 @@ export function SubmitPanel({
   const [tagSaved, setTagSaved] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const isMobile = useIsMobile();
-  const { login } = usePrivy();
+  const { login } = useWallet();
 
   const isLocked = !contract.isBeforeDeadline;
 
@@ -291,8 +291,7 @@ export function SubmitPanel({
     <div className="bg-bg-secondary border border-border rounded-xl px-4 py-3 space-y-2">
       {requiresChainSwitch && (
         <div className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
-          Switch your wallet to {requiredChainName} to submit. If the network
-          is missing, we&apos;ll prompt MetaMask to add it first.
+          Switch your wallet to {requiredChainName} to submit.
         </div>
       )}
       <div className="flex items-center gap-4">
@@ -455,7 +454,7 @@ export function SubmitPanel({
                 : submitSuccess
                   ? "Success!"
                   : !walletConnected
-                    ? "Connect wallet"
+                    ? "Connect Seismic Wallet"
                     : !isComplete
                       ? `${63 - pickCount} picks left`
                       : hasSubmitted
@@ -553,8 +552,7 @@ function MobileSubmitPanel({
     <div className="bg-bg-secondary border border-border rounded-xl p-4 space-y-4">
       {requiresChainSwitch && (
         <div className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
-          Switch your wallet to {requiredChainName} to submit. If MetaMask
-          doesn&apos;t have it yet, we&apos;ll ask to add it.
+          Switch your wallet to {requiredChainName} to submit.
         </div>
       )}
 
@@ -636,7 +634,7 @@ function MobileSubmitPanel({
               : submitSuccess
                 ? "Success!"
                 : !walletConnected
-                  ? "Connect wallet to submit"
+                  ? "Connect Seismic Wallet"
                   : !isComplete
                     ? `Complete your bracket (${63 - pickCount} picks remaining)`
                     : hasSubmitted

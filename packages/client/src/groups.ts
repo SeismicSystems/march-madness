@@ -3,16 +3,12 @@
 // - BracketGroupsPublicClient: transparent reads (no wallet needed)
 // - BracketGroupsUserClient: extends public + shielded writes for password joins + transparent writes
 
-import { getShieldedContract } from "seismic-viem";
-import type { ShieldedWalletClient, ShieldedContract } from "seismic-viem";
+import { getWalletContract, type GameWallet } from "./wallet.ts";
 import {
   type Address,
   type Hex,
   type PublicClient as ViemPublicClient,
   type Hash,
-  type Account,
-  type Chain,
-  type Transport,
   type GetContractReturnType,
   getContract,
 } from "viem";
@@ -47,16 +43,6 @@ export interface GroupPayoutData {
   numWinners: number;
   numScored: number;
 }
-
-// ── Shielded contract type ────────────────────────────────────
-type BracketGroupsContract = ShieldedContract<
-  Transport,
-  Address,
-  typeof BracketGroupsAbi,
-  Chain,
-  Account,
-  ShieldedWalletClient<Transport, Chain, Account>
->;
 
 // ── PublicClient ──────────────────────────────────────────────
 
@@ -168,25 +154,17 @@ export class BracketGroupsPublicClient {
  * Password-protected group joins use shielded writes (sbytes12).
  */
 export class BracketGroupsUserClient extends BracketGroupsPublicClient {
-  protected readonly walletClient: ShieldedWalletClient<
-    Transport,
-    Chain,
-    Account
-  >;
-  protected readonly shieldedContract: BracketGroupsContract;
+  protected readonly walletClient: GameWallet;
+  protected readonly shieldedContract;
 
   constructor(
     publicClient: ViemPublicClient,
-    walletClient: ShieldedWalletClient<Transport, Chain, Account>,
+    walletClient: GameWallet,
     contractAddress: Address,
   ) {
     super(publicClient, contractAddress);
     this.walletClient = walletClient;
-    this.shieldedContract = getShieldedContract({
-      abi: BracketGroupsAbi,
-      address: contractAddress,
-      client: walletClient,
-    }) as unknown as BracketGroupsContract;
+    this.shieldedContract = getWalletContract(BracketGroupsAbi, contractAddress, walletClient);
   }
 
   /** The wallet's address. */

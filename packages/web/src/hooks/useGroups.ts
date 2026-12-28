@@ -1,5 +1,5 @@
+import { useWallet } from "../lib/wallet";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useShieldedWallet } from "seismic-react";
 import {
   BracketGroupsPublicClient,
   BracketGroupsUserClient,
@@ -116,7 +116,7 @@ async function fetchMyGroupIds(address: string): Promise<number[]> {
  * Only passphrases (client-side secrets) are stored in localStorage.
  */
 export function useGroups() {
-  const { walletClient, publicClient } = useShieldedWallet();
+  const { walletClient, publicClient } = useWallet();
   const [joinedGroupIds, setJoinedGroupIds] = useState<number[]>([]);
   const [joinedGroups, setJoinedGroups] = useState<JoinedGroup[]>([]);
   const [isLoading, setIsLoading] = useState(false);

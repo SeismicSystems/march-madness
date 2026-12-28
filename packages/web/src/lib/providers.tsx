@@ -1,22 +1,32 @@
 import React, { useEffect, useRef } from "react";
-import { ShieldedWalletProvider } from "seismic-react";
+import { ShieldedWalletProvider, useShieldedWallet } from "seismic-react";
 import { http } from "viem";
 
-import { PrivyProvider } from "@privy-io/react-auth";
+import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
 import { WagmiProvider, useSetActiveWallet } from "@privy-io/wagmi";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useDisconnect } from "wagmi";
 
 import { debugLog, useDebugValueChanges } from "../hooks/useDebugValueChanges";
 import { usePrivyWalletSelection } from "../hooks/usePrivyWalletSelection";
+import { useRequiredChain } from "../hooks/useRequiredChain";
 import { APP_CHAINS, REQUIRED_CHAIN, config, queryClient } from "./config";
+import { WalletProvider } from "./wallet";
 
 export const Providers: React.FC<React.PropsWithChildren> = ({ children }) => {
-  const publicTransport = http(import.meta.env.VITE_RPC_URL);
+  const appId = import.meta.env.VITE_PRIVY_APP_ID?.trim();
+  if (!appId) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <WalletProvider>{children}</WalletProvider>
+      </QueryClientProvider>
+    );
+  }
+  const publicTransport = http(import.meta.env.VITE_RPC_URL || undefined);
 
   return (
     <PrivyProvider
-      appId={import.meta.env.VITE_PRIVY_APP_ID || "placeholder-app-id"}
+      appId={appId}
       config={{
         supportedChains: APP_CHAINS,
         defaultChain: REQUIRED_CHAIN,
@@ -62,7 +72,7 @@ function PrivyBackedWagmiProvider({
         config={config}
         options={{ publicChain: REQUIRED_CHAIN, publicTransport }}
       >
-        {children}
+        <LegacySession>{children}</LegacySession>
       </ShieldedWalletProvider>
     </WagmiProvider>
   );
@@ -101,7 +111,9 @@ function PrivyWalletSync() {
       return;
     }
 
-    const syncKey = `${preferredWallet.address.toLowerCase()}:${preferredWallet.chainId ?? "unknown"}`;
+    const syncKey = `${preferredWallet.address.toLowerCase()}:${
+      preferredWallet.chainId ?? "unknown"
+    }`;
     if (lastSyncRef.current === syncKey) return;
     lastSyncRef.current = syncKey;
     debugLog("PrivyWalletSync setActiveWallet", {
@@ -123,4 +135,33 @@ function PrivyWalletSync() {
   ]);
 
   return null;
+}
+
+function LegacySession({ children }: React.PropsWithChildren) {
+  const { login, logout } = usePrivy();
+  const { authenticated, preferredWalletAddress, privyReady, walletsReady } =
+    usePrivyWalletSelection();
+  const { walletClient, loaded, error } = useShieldedWallet();
+  const chain = useRequiredChain();
+  // During wallet changes the previous signer can outlive the active account.
+  const matches =
+    walletClient?.account.address.toLowerCase() === preferredWalletAddress;
+  return (
+    <WalletProvider
+      legacy={{
+        login,
+        logout,
+        authenticated,
+        ready:
+          privyReady && (!authenticated || (walletsReady && matches && loaded)),
+        walletClient:
+          matches && !chain.requiresChainSwitch ? walletClient : null,
+        address: preferredWalletAddress,
+        chain,
+        error,
+      }}
+    >
+      {children}
+    </WalletProvider>
+  );
 }

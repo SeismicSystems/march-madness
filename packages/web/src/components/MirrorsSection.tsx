@@ -1,5 +1,5 @@
+import { useWallet } from "../lib/wallet";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useShieldedWallet } from "seismic-react";
 import { BracketMirrorPublicClient } from "@march-madness/client";
 import type { MirrorData } from "@march-madness/client";
 
@@ -35,7 +35,7 @@ function saveMirrorIds(ids: number[]) {
  * Mirrors section — always visible so users can discover and track mirrors.
  */
 export function MirrorsSection() {
-  const { publicClient } = useShieldedWallet();
+  const { publicClient } = useWallet();
   const [mirrors, setMirrors] = useState<StoredMirror[]>([]);
   const [mirrorIds, setMirrorIds] = useState<number[]>(loadMirrorIds);
   const [trackInput, setTrackInput] = useState("");

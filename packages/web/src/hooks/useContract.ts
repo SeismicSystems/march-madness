@@ -1,18 +1,30 @@
+import { useWallet } from "../lib/wallet";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useShieldedWallet } from "seismic-react";
-import { formatEther } from "viem";
+import { formatEther, type Address, type PublicClient, type Hash, type Hex } from "viem";
 
 import {
   MarchMadnessPublicClient,
   MarchMadnessUserClient,
 } from "@march-madness/client";
-import { usePrivy } from "@privy-io/react-auth";
 
-import { usePrivyWalletSelection } from "./usePrivyWalletSelection";
 import { debugLog, useDebugValueChanges } from "./useDebugValueChanges";
 import { useTournamentTime } from "../components/TournamentClock";
 import { CONTRACT_ADDRESS, DEADLINE_DST_CORRECTION_SECONDS } from "../lib/constants";
 import { normalizeAddress } from "../lib/privyWallets";
+
+async function readNativeBalance(client: PublicClient, address: Address) {
+  // Current Seismic nodes return a placeholder from eth_getBalance.
+  const info = await client.request<{
+    Parameters: [Address, "latest"];
+    ReturnType: { balance: Hex };
+  }>({ method: "eth_getAccountInfo", params: [address, "latest"] });
+  return BigInt(info.balance);
+}
+
+async function confirmWrite(client: PublicClient, hash: Hash) {
+  const receipt = await client.waitForTransactionReceipt({ hash });
+  if (receipt.status !== "success") throw new Error("Transaction reverted.");
+}
 
 /** Fetch the deployment's submission deadline once, in Unix seconds. */
 function useSubmissionDeadline(
@@ -48,11 +60,8 @@ function useSubmissionDeadline(
  * clicks "Load my bracket".
  */
 export function useContract() {
-  const { authenticated } = usePrivy();
-  const { preferredWalletAddress, privyReady, walletsReady } =
-    usePrivyWalletSelection();
-  const { walletClient, publicClient, loaded: shieldedLoaded, error: shieldedError } =
-    useShieldedWallet();
+  const { authenticated, walletClient, publicClient, ready, error: walletError } =
+    useWallet();
   const [entryCount, setEntryCount] = useState<number>(0);
   const [hasSubmittedState, setHasSubmittedState] = useState<{
     owner: string | null;
@@ -110,14 +119,7 @@ export function useContract() {
     return deduped.join(" → ") || fallback;
   };
 
-  const rawWalletAddress = authenticated
-    ? (walletClient?.account?.address ?? null)
-    : null;
-  const walletAddress =
-    preferredWalletAddress &&
-    normalizeAddress(rawWalletAddress) === preferredWalletAddress
-      ? rawWalletAddress
-      : null;
+  const walletAddress = walletClient?.account.address ?? null;
   const walletKey = walletAddress?.toLowerCase() ?? null;
   const hasSubmitted =
     walletKey && hasSubmittedState.owner === walletKey
@@ -138,7 +140,7 @@ export function useContract() {
     !authenticated ||
     (walletKey !== null && resolvedBalanceOwner === walletKey);
 
-  // Construct client library instances from seismic-react wallet/public clients
+  // Use a single selected wallet for all reads and writes.
   const mmPublic = useMemo(() => {
     if (!publicClient) return null;
     return new MarchMadnessPublicClient(publicClient, CONTRACT_ADDRESS);
@@ -201,14 +203,16 @@ export function useContract() {
       return;
     }
     try {
-      const bal = await publicClient.getBalance({ address: walletAddress });
+      const bal = walletClient && "provider" in walletClient
+        ? await readNativeBalance(publicClient, walletAddress)
+        : await publicClient.getBalance({ address: walletAddress });
       setBalanceState({ owner: walletKey, value: bal });
     } catch {
       // ignore
     } finally {
       setResolvedBalanceOwner(walletKey);
     }
-  }, [publicClient, walletAddress, walletKey]);
+  }, [publicClient, walletAddress, walletClient, walletKey]);
 
   useEffect(() => {
     fetchEntryCount();
@@ -218,21 +222,13 @@ export function useContract() {
   }, [fetchEntryCount, checkHasEntry, fetchBalance, fetchEntryFee]);
 
   const isSessionHydrating =
-    !privyReady ||
-    !walletsReady ||
-    (authenticated &&
-      ((!preferredWalletAddress || !walletAddress || !shieldedLoaded) ||
-        (walletAddress && (!hasResolvedEntryState || !hasResolvedBalance))));
+    !ready || (authenticated && (!hasResolvedEntryState || !hasResolvedBalance));
 
   useDebugValueChanges("useContract", {
     authenticated,
-    privyReady,
-    walletsReady,
-    preferredWalletAddress,
-    rawWalletAddress: normalizeAddress(rawWalletAddress),
+    ready,
     walletAddress: normalizeAddress(walletAddress),
-    shieldedLoaded,
-    shieldedError: shieldedError ? String(shieldedError) : null,
+    walletError,
     hasResolvedEntryState,
     hasResolvedBalance,
     hasSubmitted,
@@ -250,10 +246,7 @@ export function useContract() {
   const loadMyBracket = useCallback(async () => {
     debugLog("useContract loadMyBracket start", {
       authenticated,
-      preferredWalletAddress,
-      rawWalletAddress: normalizeAddress(rawWalletAddress),
       walletAddress: normalizeAddress(walletAddress),
-      shieldedLoaded,
       hasMmUser: !!mmUser,
     });
     if (!mmUser) throw new Error("Wallet not connected");
@@ -295,9 +288,6 @@ export function useContract() {
     authenticated,
     extractErrorMessage,
     mmUser,
-    preferredWalletAddress,
-    rawWalletAddress,
-    shieldedLoaded,
     walletAddress,
     walletKey,
   ]);
@@ -314,6 +304,7 @@ export function useContract() {
 
       try {
         const hash = await mmUser.submitBracket(bracketHex);
+        await confirmWrite(publicClient, hash);
         if (walletKey) {
           setHasSubmittedState({ owner: walletKey, value: true });
           setExistingBracketState({ owner: walletKey, value: bracketHex });
@@ -329,7 +320,7 @@ export function useContract() {
         setIsLoading(false);
       }
     },
-    [mmUser, fetchEntryCount, fetchBalance, walletKey],
+    [mmUser, publicClient, fetchEntryCount, fetchBalance, walletKey],
   );
 
   // Update bracket (shielded write, no additional fee)
@@ -344,6 +335,7 @@ export function useContract() {
 
       try {
         const hash = await mmUser.updateBracket(bracketHex);
+        await confirmWrite(publicClient, hash);
         if (walletKey) {
           setExistingBracketState({ owner: walletKey, value: bracketHex });
         }
@@ -356,7 +348,7 @@ export function useContract() {
         setIsLoading(false);
       }
     },
-    [mmUser, walletKey],
+    [mmUser, publicClient, walletKey],
   );
 
   // Set tag (transparent write via client library)
@@ -371,6 +363,7 @@ export function useContract() {
 
       try {
         const hash = await mmUser.setTag(tag);
+        await confirmWrite(publicClient, hash);
         return hash;
       } catch (err) {
         const msg = extractErrorMessage(err, "Failed to set tag");
@@ -380,7 +373,7 @@ export function useContract() {
         setIsLoading(false);
       }
     },
-    [mmUser],
+    [mmUser, publicClient],
   );
 
   return {
@@ -389,7 +382,7 @@ export function useContract() {
     existingBracket,
     isLoading,
     isBracketLoading,
-    error,
+    error: error ?? walletError,
     isSessionHydrating,
     isBeforeDeadline,
     submissionDeadline,

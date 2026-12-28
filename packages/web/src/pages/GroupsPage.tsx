@@ -1,5 +1,5 @@
+import { useWallet } from "../lib/wallet";
 import { useMemo, useState } from "react";
-import { usePrivy } from "@privy-io/react-auth";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { GroupsSection } from "../components/GroupsSection";
@@ -426,7 +426,7 @@ function DesktopLayout({
 // ---------- Main GroupsPage ----------
 
 export function GroupsPage() {
-  const { authenticated } = usePrivy();
+  const { authenticated } = useWallet();
   const contract = useContract();
   const groups = useGroups();
   const {

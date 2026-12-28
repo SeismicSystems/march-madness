@@ -70,3 +70,4 @@ export type {
   BracketForecast,
   ForecastIndex,
 } from "./types.ts";
+export type { GameWallet, NativeWallet } from "./wallet.ts";

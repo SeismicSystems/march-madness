@@ -1,4 +1,4 @@
-import { usePrivy } from "@privy-io/react-auth";
+import { useWallet } from "../lib/wallet";
 import { Link } from "react-router-dom";
 
 import { PublicGroupsList } from "../components/PublicGroupsList";
@@ -7,7 +7,7 @@ import { useGroups } from "../hooks/useGroups";
 import { usePublicGroups } from "../hooks/usePublicGroups";
 
 export function PublicGroupsPage() {
-  const { authenticated } = usePrivy();
+  const { authenticated } = useWallet();
   const contract = useContract();
   const groups = useGroups();
   const {

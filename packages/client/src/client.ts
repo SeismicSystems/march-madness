@@ -11,30 +11,16 @@
 //   contract.tread.xxx()  → transparent read (public, no auth)
 //   contract.twrite.xxx() → transparent write (unencrypted calldata)
 
-import { getShieldedContract } from "seismic-viem";
-import type { ShieldedWalletClient, ShieldedContract } from "seismic-viem";
+import { getWalletContract, type GameWallet } from "./wallet.ts";
 import {
   type Address,
   type PublicClient as ViemPublicClient,
   type Hash,
-  type Account,
-  type Chain,
-  type Transport,
   type GetContractReturnType,
   getContract,
 } from "viem";
 
 import { MarchMadnessAbi } from "./abi.ts";
-
-// ── Shielded contract type ──────────────────────────────────────────
-type MarchMadnessContract = ShieldedContract<
-  Transport,
-  Address,
-  typeof MarchMadnessAbi,
-  Chain,
-  Account,
-  ShieldedWalletClient<Transport, Chain, Account>
->;
 
 // ── Types ───────────────────────────────────────────────────────────
 
@@ -183,25 +169,17 @@ export class MarchMadnessPublicClient {
  * - Transparent writes (setTag, scoreBracket, collectWinnings)
  */
 export class MarchMadnessUserClient extends MarchMadnessPublicClient {
-  protected readonly walletClient: ShieldedWalletClient<
-    Transport,
-    Chain,
-    Account
-  >;
-  protected readonly shieldedContract: MarchMadnessContract;
+  protected readonly walletClient: GameWallet;
+  protected readonly shieldedContract;
 
   constructor(
     publicClient: ViemPublicClient,
-    walletClient: ShieldedWalletClient<Transport, Chain, Account>,
+    walletClient: GameWallet,
     contractAddress: Address
   ) {
     super(publicClient, contractAddress);
     this.walletClient = walletClient;
-    this.shieldedContract = getShieldedContract({
-      abi: MarchMadnessAbi,
-      address: contractAddress,
-      client: walletClient,
-    }) as unknown as MarchMadnessContract;
+    this.shieldedContract = getWalletContract(MarchMadnessAbi, contractAddress, walletClient);
   }
 
   /** The wallet's address. */
