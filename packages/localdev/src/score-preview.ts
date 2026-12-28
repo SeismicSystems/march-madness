@@ -14,7 +14,7 @@ import { readFileSync } from "fs";
 import { resolve } from "path";
 import { http, type Address } from "viem";
 import { createShieldedPublicClient, sanvil, seismicTestnetGcp2 } from "seismic-viem";
-import { MarchMadnessPublicClient, scoreBracket } from "@march-madness/client";
+import { MarchMadnessPublicClient, scoreBracket, validateBracket } from "@march-madness/client";
 
 const PROJECT_ROOT = resolve(import.meta.dir, "../../..");
 const DEPLOYMENTS_PATH = resolve(PROJECT_ROOT, "data/deployments.json");
@@ -85,9 +85,8 @@ async function main() {
 
   if (!resultsHex || !address) usage();
 
-  // Validate sentinel
-  if ((BigInt(resultsHex) >> 63n) !== 1n) {
-    console.error("ERROR: results hex missing sentinel bit");
+  if (!validateBracket(resultsHex)) {
+    console.error("Expected 0x followed by 16 hex digits with the sentinel bit set");
     process.exit(1);
   }
 

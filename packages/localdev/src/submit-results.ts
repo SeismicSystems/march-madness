@@ -26,6 +26,7 @@ import {
   MarchMadnessPublicClient,
   MarchMadnessOwnerClient,
   scoreBracket,
+  validateBracket,
 } from "@march-madness/client";
 import type { EntryIndex } from "@march-madness/client";
 
@@ -512,9 +513,8 @@ async function main() {
     throw new Error("missing --results");
   }
 
-  // Validate sentinel bit
-  if ((BigInt(resultsHex) >> 63n) !== 1n) {
-    throw new Error("Results hex does not have sentinel bit set (bit 63 must be 1)");
+  if (!validateBracket(resultsHex)) {
+    throw new Error("Expected 0x followed by 16 hex digits with the sentinel bit set");
   }
 
   if (values.leaderboard) {

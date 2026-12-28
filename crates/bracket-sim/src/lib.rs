@@ -74,13 +74,10 @@ pub fn game_bit(game_index: usize) -> u64 {
 }
 
 /// Parse a hex string (0x-prefixed or bare) into a ByteBracket u64.
-/// Panics if sentinel bit is not set.
+/// Panics for malformed or uninitialized brackets.
 pub fn parse_bb(hex: &str) -> u64 {
-    let stripped = hex.strip_prefix("0x").unwrap_or(hex);
-    let bb = u64::from_str_radix(stripped, 16)
-        .unwrap_or_else(|e| panic!("Invalid ByteBracket hex '{}': {}", hex, e));
-    assert_sentinel(bb);
-    bb
+    seismic_march_madness::parse_bracket_hex(hex)
+        .unwrap_or_else(|| panic!("Invalid ByteBracket hex '{hex}'"))
 }
 
 pub const NUM_ROUNDS: usize = 6; // log2(64)

@@ -9,6 +9,7 @@ export interface BracketGame {
 export interface DecodedBracket {
   champion: string;
   runnerUp: string;
+  /** Winners of each named round, in game order. */
   finalFour: string[];
   eliteEight: string[];
   sweetSixteen: string[];
@@ -20,7 +21,7 @@ export interface DecodedBracket {
  * Encode a list of 63 game winners into a bytes8 hex string.
  * Bit 63 (MSB) = sentinel (always 1), bits 62-0 = game outcomes.
  * Bit layout matches Solidity ByteBracket: bit 0 = game 0 (R64), bit 62 = game 62 (championship).
- * @param picks - Array of 63 booleans (true = team1/higher seed wins)
+ * @param picks - Array of 63 booleans (true = first team or first feeder wins)
  * @returns 0x-prefixed 16-char hex string
  */
 export function encodeBracket(picks: boolean[]): `0x${string}` {

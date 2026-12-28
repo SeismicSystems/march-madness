@@ -18,7 +18,7 @@ impl Bracket {
     ///   Bit 63 = sentinel (always 1)
     ///   Bit 0 = game 0 (first R64 game), ..., bit 62 = game 62 (championship)
     ///
-    /// 1 = team1 (top/higher seed) wins, 0 = team2 (bottom/lower seed) wins.
+    /// 1 = first team or feeder wins, 0 = second team or feeder wins.
     pub fn to_byte_bracket_bb(&self, first_round_games: &[Game]) -> u64 {
         let mut bits: u64 = SENTINEL_BIT;
         let mut game_idx = 0usize;
@@ -33,10 +33,12 @@ impl Bracket {
         while !current_teams.is_empty() {
             let mut next_round_winners = Vec::new();
 
-            for &(t1, _t2) in &current_teams {
+            for &(t1, t2) in &current_teams {
                 let pick = &self.picks[pick_idx];
                 if pick == t1 {
                     bits |= game_bit(game_idx);
+                } else {
+                    assert_eq!(pick, t2, "pick is not a participant in game {game_idx}");
                 }
                 next_round_winners.push(pick.as_str());
                 game_idx += 1;
@@ -50,6 +52,7 @@ impl Bracket {
                 .collect();
         }
 
+        assert_eq!(pick_idx, self.picks.len(), "unexpected extra bracket picks");
         bits
     }
 
@@ -136,6 +139,17 @@ mod tests {
         let hex = bracket.to_byte_bracket(&games);
         let decoded = Bracket::from_byte_bracket(&hex, &games);
         assert_eq!(bracket.picks, decoded.picks);
+    }
+
+    #[test]
+    #[should_panic(expected = "pick is not a participant")]
+    fn eliminated_team_cannot_silently_encode_as_second_side() {
+        let games = vec![
+            Game::new(make_team("A"), make_team("B")),
+            Game::new(make_team("C"), make_team("D")),
+        ];
+        let bracket = Bracket::new(vec!["A".into(), "D".into(), "B".into()]);
+        bracket.to_byte_bracket_bb(&games);
     }
 
     #[test]

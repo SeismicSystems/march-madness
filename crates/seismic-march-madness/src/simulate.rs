@@ -444,7 +444,6 @@ pub fn run_multi_pool_simulations(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::reverse_game_bits;
     use crate::scoring::score_bracket;
     use crate::test_util::{fully_final_status, make_status};
     use rand::Rng;
@@ -487,11 +486,8 @@ mod tests {
 
     #[test]
     fn test_all_decided_matches_bytebracket_score() {
-        // Use golden vector values, converting from legacy to contract-correct
-        let legacy_results = 0xBFFF_FFFF_BFFF_BFBAu64; // cinderella_run
-        let legacy_bracket = 0xD555_5555_5555_5555u64; // alternating_picks
-        let results_bits = reverse_game_bits(legacy_results);
-        let bracket_bits = reverse_game_bits(legacy_bracket);
+        let results_bits = 0xAEFE_FFFE_FFFF_FFFEu64; // cinderella_run
+        let bracket_bits = 0xD555_5555_5555_5555u64; // alternating_picks
         let status = fully_final_status(results_bits);
 
         let sim_results = run_simulations(&[bracket_bits], &status, 1, &ProbabilityResolver);

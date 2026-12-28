@@ -1,3 +1,4 @@
+import tournament from "../../../data/2026/men/tournament.json";
 import { describe, expect, test } from "bun:test";
 import { encodeBracket, decodeBracket } from "./bracket";
 import {
@@ -25,7 +26,7 @@ describe("formatBracketLines", () => {
   test("produces one line per team", () => {
     const teams = makeTeams();
     const teamNames = teams.map((t) => t.name);
-    const picks = new Array(63).fill(true); // all team1 (higher seed) wins
+    const picks = new Array(63).fill(true); // first team wins every game
     const hex = encodeBracket(picks);
     const decoded = decodeBracket(hex, teamNames);
     const lines = formatBracketLines(decoded, teams);
@@ -102,6 +103,20 @@ describe("getTeamAdvancements", () => {
 });
 
 describe("getFinalFourSummary", () => {
+  test("2026 results identify all four semifinalists in bracket order", () => {
+    const field: TeamInfo[] = tournament.teams.map((team) => ({
+      ...team,
+      name: team.name ?? team.firstFour!.winner,
+    }));
+    const decoded = decodeBracket("0x9cdd5503fde9adfd", field.map((team) => team.name));
+    const summary = getFinalFourSummary(decoded, field);
+
+    expect(summary.semifinal1.map((t) => t.name)).toEqual(["UConn", "Illinois"]);
+    expect(summary.semifinal2.map((t) => t.name)).toEqual(["Arizona", "Michigan"]);
+    expect(summary.champion.name).toBe("Michigan");
+    expect(summary.runnerUp.name).toBe("UConn");
+  });
+
   test("returns champion and runner-up", () => {
     const teams = makeTeams();
     const teamNames = teams.map((t) => t.name);

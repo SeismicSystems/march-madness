@@ -5,3 +5,4 @@ libs = ["lib"]
 evm_version = "mercury"
 optimizer = true
 optimizer_runs = 200
+fs_permissions = [{ access = "read", path = "../data/test-vectors/bracket-vectors.json" }]

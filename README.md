@@ -46,7 +46,7 @@ Scoring follows jimpo's ByteBracket algorithm:
 - **Championship**: 32 points (1 game)
 - **Maximum possible score**: 192 points
 
-A later-round pick only scores if the feeder games were also picked correctly.
+A pick earns points when the predicted team wins that game. If a team loses, every subsequent pick for that team loses its points. See the [bracket encoding guide](docs/technical.md#bracket-encoding-bytebracket) for the bit layout and worked examples.
 
 ### Entry
 

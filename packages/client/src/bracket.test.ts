@@ -131,9 +131,15 @@ describe("golden vectors: roundtrip", () => {
       const decoded = decodeBracket(hex, teams);
       expect(decoded.games.length).toBe(63);
 
-      // Re-extract picks from decoded games to verify roundtrip
-      const reEncoded = encodeBracket(v.picks);
-      expect(reEncoded).toBe(v.hex);
+      // Recover the picks from the actual winning teams in each matchup.
+      const participants = [...teams, ...decoded.games.map((game) => game.winner)];
+      const picks = decoded.games.map(({ winner }, i) => {
+        const [first, second] = participants.slice(2 * i, 2 * i + 2);
+        expect([first, second]).toContain(winner);
+        return winner === first;
+      });
+      expect(picks).toEqual(v.picks);
+      expect(encodeBracket(picks)).toBe(v.hex);
     });
   }
 });
@@ -161,6 +167,16 @@ describe("decodePicks", () => {
 // ── Bit position tests (Solidity ByteBracket layout) ──────────────────
 
 describe("encoding: bit positions match Solidity ByteBracket layout", () => {
+  test("every individual pick maps to the corresponding numeric bit", () => {
+    for (let game = 0; game < 63; game++) {
+      const picks = Array.from({ length: 63 }, (_, index) => index === game);
+      const bits = (1n << 63n) | (1n << BigInt(game));
+      const hex = `0x${bits.toString(16)}` as const;
+      expect(encodeBracket(picks)).toBe(hex);
+      expect(decodePicks(hex)).toEqual(picks);
+    }
+  });
+
   test("picks[0] (first R64 game) sets bit 0", () => {
     const picks = new Array(63).fill(false);
     picks[0] = true;

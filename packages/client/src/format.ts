@@ -187,13 +187,14 @@ export function getFinalFourSummary(
 } {
   const teamMap = new Map(teams.map((t) => [t.name, t]));
 
-  const ff = decoded.finalFour.map((name) => teamMap.get(name)!);
+  // The four regional winners advance from the Elite Eight.
+  const ff = decoded.eliteEight.map((name) => teamMap.get(name)!);
   const champ = teamMap.get(decoded.champion)!;
   const runner = teamMap.get(decoded.runnerUp)!;
 
   return {
     semifinal1: [ff[0], ff[1]],
-    semifinal2: [ff[2] ?? ff[1], ff[3] ?? ff[0]],
+    semifinal2: [ff[2], ff[3]],
     champion: champ,
     runnerUp: runner,
   };

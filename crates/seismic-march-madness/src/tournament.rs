@@ -80,65 +80,49 @@ pub fn get_teams_in_bracket_order(data: &TournamentData) -> Vec<String> {
     teams
 }
 
-/// Compute current score from decided games only.
-///
-/// Expects `bracket` in contract-correct encoding (game 0 → bit 0).
-pub fn compute_current_score(bracket: u64, status: &crate::TournamentStatus) -> u32 {
-    use crate::types::GameState;
-    let round_points: [u32; 6] = [1, 2, 4, 8, 16, 32];
-    let mut score: u32 = 0;
-    let mut game_idx = 0u8;
-    let mut games_in_round = 32u8;
+/// Return (earned, possible) points in contract game order. A later pick
+/// remains possible only while its predicted team survives its own feeder.
+fn partial_scores(bracket: u64, status: &crate::TournamentStatus) -> (u32, u32) {
+    use crate::{GameState, ROUND_SIZES, ROUND_STARTS};
 
-    for round in 0..6u8 {
-        for _ in 0..games_in_round {
-            if let Some(game) = status.games.get(game_idx as usize)
-                && game.status == GameState::Final
-                && let Some(winner) = game.winner
-            {
-                let bracket_picked_team1 = (bracket >> game_idx as u32) & 1 == 1;
-                if bracket_picked_team1 == winner {
-                    score += round_points[round as usize];
+    let mut alive = [false; 63];
+    let mut current = 0;
+    let mut possible = 0;
+
+    for (round, start) in ROUND_STARTS.into_iter().enumerate() {
+        let points = 1 << round;
+        for offset in 0..ROUND_SIZES[round] {
+            let index = start + offset;
+            let team1 = (bracket >> index) & 1 == 1;
+            if round > 0 {
+                let feeder = ROUND_STARTS[round - 1] + 2 * offset + usize::from(!team1);
+                if !alive[feeder] {
+                    continue;
                 }
             }
-            game_idx += 1;
+            if let Some(game) = status.games.get(index)
+                && game.status == GameState::Final
+            {
+                if game.winner != Some(team1) {
+                    continue;
+                }
+                current += points;
+            }
+            alive[index] = true;
+            possible += points;
         }
-        games_in_round /= 2;
     }
-
-    score
+    (current, possible)
 }
 
-/// Compute maximum possible score (optimistic — ignores elimination cascades).
-///
-/// Expects `bracket` in contract-correct encoding (game 0 → bit 0).
+/// Compute points from decided games only, excluding eliminated picks.
+pub fn compute_current_score(bracket: u64, status: &crate::TournamentStatus) -> u32 {
+    partial_scores(bracket, status).0
+}
+
+/// Compute the best attainable score if all surviving picks win.
 pub fn compute_max_possible(bracket: u64, status: &crate::TournamentStatus) -> u32 {
-    use crate::types::GameState;
-    let round_points: [u32; 6] = [1, 2, 4, 8, 16, 32];
-    let mut score: u32 = 0;
-    let mut game_idx = 0u8;
-    let mut games_in_round = 32u8;
-
-    for round in 0..6u8 {
-        for _ in 0..games_in_round {
-            if let Some(game) = status.games.get(game_idx as usize) {
-                if game.status == GameState::Final {
-                    if let Some(winner) = game.winner {
-                        let bracket_picked_team1 = (bracket >> game_idx as u32) & 1 == 1;
-                        if bracket_picked_team1 == winner {
-                            score += round_points[round as usize];
-                        }
-                    }
-                } else {
-                    score += round_points[round as usize];
-                }
-            }
-            game_idx += 1;
-        }
-        games_in_round /= 2;
-    }
-
-    score
+    partial_scores(bracket, status).1
 }
 
 #[cfg(test)]
@@ -250,6 +234,21 @@ mod tests {
         assert_eq!(
             current_score, contract_score,
             "compute_current_score must agree with ByteBracket scorer"
+        );
+    }
+
+    #[test]
+    fn losing_a_predicted_champion_eliminates_all_of_their_later_picks() {
+        let status = crate::test_util::make_status(&[(0, false), (1, true), (32, true)], &[]);
+        // Game 32 has a matching bit but the wrong team. Only game 1 scores.
+        assert_eq!(compute_current_score(u64::MAX, &status), 1);
+        assert_eq!(compute_max_possible(u64::MAX, &status), 129);
+        // If we picked game 1's winner to advance instead, the later path survives
+        // until game 32 is decided.
+        let before_round_two = crate::test_util::make_status(&[(0, false), (1, true)], &[]);
+        assert_eq!(
+            compute_max_possible(u64::MAX ^ (1 << 32), &before_round_two),
+            191
         );
     }
 

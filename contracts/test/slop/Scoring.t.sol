@@ -42,9 +42,8 @@ contract ScoringTest is Test {
         vm.warp(DEADLINE + 1);
         mm.submitResults(bytes8(0xFFFFFFFFFFFFFFFF));
         mm.scoreBracket(alice);
-        // Only first-round games where bracket bit == result bit would match
-        // MSB matches, but first round is bits 62-31; bit 63 is not a game bit per jimpo
-        // Actually bit 63 is MSB and is included in the overlap calculation
+        // Every game bit differs. The shared sentinel earns no points.
+        assertEq(mm.scores(alice), 0);
         assertTrue(mm.isScored(alice));
     }
 
