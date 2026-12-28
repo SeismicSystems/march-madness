@@ -2,16 +2,10 @@ import { type Address } from "viem";
 import { sanvil } from "seismic-viem";
 import deployments from "@data/deployments.json";
 
-// ── Tournament season ────────────────────────────────────
-const YEAR = "2026";
+export const SEASON = "2027";
 
-/**
- * 2026: The on-chain deadline was computed with EST (UTC-5) but March 19 falls
- * in EDT (UTC-4) due to DST. Subtract 1 hour so the UI shows the intended
- * 12:15 PM Eastern lock time. Remove this for future years.
- */
-export const DEADLINE_DST_CORRECTION_SECONDS = YEAR === "2026" ? 3600 : 0;
-
+// The checked-in addresses belong to the previous testnet contest.
+// Local deployments supply all three addresses through Vite.
 const CHAIN_ID = import.meta.env.VITE_CHAIN_ID ?? String(sanvil.id);
 
 type DeploymentEntry = {
@@ -23,9 +17,9 @@ type DeploymentEntry = {
     bracketGroups: Address;
   };
 };
-const chainDeployment = (
-  deployments as Record<string, Record<string, DeploymentEntry>>
-)[YEAR]?.[CHAIN_ID];
+const bySeason = deployments as Record<string, Record<string, DeploymentEntry>>;
+const archivedDeployment = bySeason["2026"]?.[CHAIN_ID];
+const chainDeployment = bySeason[SEASON]?.[CHAIN_ID] ?? archivedDeployment;
 
 /** VITE_CONTRACT_ADDRESS overrides deployments.json (populate injects this for local dev) */
 export const CONTRACT_ADDRESS: Address =
@@ -33,22 +27,34 @@ export const CONTRACT_ADDRESS: Address =
   chainDeployment?.v2?.marchMadness ??
   chainDeployment?.marchMadness ??
   (() => {
-    throw new Error(`No deployment found for year=${YEAR} chain=${CHAIN_ID}`);
+    throw new Error(`No deployment found for chain=${CHAIN_ID}`);
   })();
+
+// Only the archived testnet contracts used EST instead of EDT at deployment.
+// Applying that correction locally would lock an hour-long test immediately.
+export const IS_ARCHIVED = [
+  archivedDeployment?.marchMadness,
+  archivedDeployment?.v2?.marchMadness,
+].some((address) => address?.toLowerCase() === CONTRACT_ADDRESS.toLowerCase());
+
+export const DEADLINE_DST_CORRECTION_SECONDS = IS_ARCHIVED ? 3600 : 0;
+export const CONTEST_TITLE = IS_ARCHIVED
+  ? "March Madness Archive"
+  : `March Madness ${SEASON}`;
 
 export const GROUPS_CONTRACT_ADDRESS: Address =
   (import.meta.env.VITE_GROUPS_CONTRACT_ADDRESS as Address | undefined) ??
   chainDeployment?.v2?.bracketGroups ??
   chainDeployment?.bracketGroups ??
   (() => {
-    throw new Error(`No deployment found for year=${YEAR} chain=${CHAIN_ID}`);
+    throw new Error(`No deployment found for chain=${CHAIN_ID}`);
   })();
 
 export const MIRROR_CONTRACT_ADDRESS: Address =
   (import.meta.env.VITE_MIRROR_CONTRACT_ADDRESS as Address | undefined) ??
   chainDeployment?.bracketMirror ??
   (() => {
-    throw new Error(`No deployment found for year=${YEAR} chain=${CHAIN_ID}`);
+    throw new Error(`No deployment found for chain=${CHAIN_ID}`);
   })();
 
 /** Seismic testnet faucet */

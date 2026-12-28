@@ -2,7 +2,7 @@ import { useRef, useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { usePrivy } from "@privy-io/react-auth";
 
-import { FAUCET_URL } from "../lib/constants";
+import { CONTEST_TITLE, FAUCET_URL } from "../lib/constants";
 import { truncateAddress } from "../lib/tournament";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useStats } from "../hooks/useStats";
@@ -52,7 +52,7 @@ export function Header() {
         <div className="flex items-center gap-2 sm:gap-4 min-w-0">
           <Link to="/" className="flex items-center gap-1 sm:gap-2">
             <h1 className="text-base sm:text-xl font-bold text-text-primary tracking-tight whitespace-nowrap flex items-center">
-              March Madness
+              {CONTEST_TITLE}
               <img
                 src="/seis_logo.png"
                 alt="Seismic"

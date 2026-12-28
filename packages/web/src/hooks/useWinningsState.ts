@@ -11,10 +11,7 @@ import {
   SCORING_DURATION,
   RESULTS_DEADLINE,
 } from "../lib/constants";
-
-function nowSeconds(): bigint {
-  return BigInt(Math.floor(Date.now() / 1000));
-}
+import { useTournamentTime } from "../components/TournamentClock";
 
 export interface WinningsState {
   resultsPostedAt: bigint | null;
@@ -144,8 +141,9 @@ export function useWinningsState(): WinningsState {
       ? resultsPostedAt + SCORING_DURATION
       : null;
 
-  const now = nowSeconds();
+  const now = useTournamentTime();
   const isWindowClosed =
+    now !== null &&
     resultsPostedAt !== null &&
     resultsPostedAt > 0n &&
     now >= (scoringWindowClosesAt ?? 0n);
@@ -171,6 +169,7 @@ export function useWinningsState(): WinningsState {
 
   const canClaim = isWinner && isWindowClosed && !hasCollected;
   const isWindowOpen =
+    now !== null &&
     resultsPostedAt !== null &&
     resultsPostedAt > 0n &&
     !isWindowClosed;
@@ -188,6 +187,7 @@ export function useWinningsState(): WinningsState {
     resultsPostedAt !== null &&
     resultsPostedAt === 0n &&
     noContestAt !== null &&
+    now !== null &&
     now > noContestAt &&
     hasEntry &&
     !hasCollectedEntryFee;

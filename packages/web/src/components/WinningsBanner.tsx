@@ -37,8 +37,10 @@ export function WinningsBanner({ type, state }: WinningsBannerProps) {
   const walletScore =
     type === "main" ? (state as WinningsState).walletScore : null;
 
-  // Nothing to show until results are posted
-  if (!resultsPostedAt || resultsPostedAt === 0n) return null;
+  // A no-contest refund is available only when results were never posted.
+  if (!resultsPostedAt && !(type === "main" && state.canClaimEntryFee)) {
+    return null;
+  }
 
   const handleCollect = async () => {
     try {

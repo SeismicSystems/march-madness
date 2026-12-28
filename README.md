@@ -1,4 +1,4 @@
-# March Madness on Seismic
+# March Madness 2027 on Seismic
 
 A private, on-chain NCAA March Madness bracket contest built on the [Seismic Network](https://seismic.systems) — where your bracket picks are hidden until the tournament starts.
 
@@ -38,8 +38,8 @@ A later-round pick only scores if the feeder games were also picked correctly.
 
 ### Entry
 
-- **Buy-in**: 0.1 ETH (testnet)
-- **Deadline**: Thursday, March 19, 2026 at 12:15 PM EST
+- The 2027 test tournament uses the previous season’s teams and results as fixtures.
+- The app reads the entry fee and submission deadline from the deployed contract.
 - One entry per address. You can update your bracket before the deadline.
 
 ### Mirrors & Groups

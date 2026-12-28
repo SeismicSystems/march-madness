@@ -9,6 +9,7 @@ import {
 
 import { decodePicks, encodeBracket, reverseGameBits, validateBracket } from "@march-madness/client";
 
+import { IS_ARCHIVED, SEASON } from "../lib/constants";
 import { getAllTeamsInBracketOrder, type Team } from "../lib/tournament";
 
 export interface GameSlot {
@@ -26,7 +27,8 @@ export interface GameSlot {
 }
 
 const ZERO_ADDR = "0x0000000000000000000000000000000000000000";
-const STORAGE_PREFIX = "mm-picks-";
+// Preserve archived drafts while keeping new seasons independent.
+const STORAGE_PREFIX = IS_ARCHIVED ? "mm-picks-" : `mm-${SEASON}-picks-`;
 const storageKey = (addr: string) => `${STORAGE_PREFIX}${addr.toLowerCase()}`;
 
 /** Version key for one-time encoding migration. */
@@ -72,8 +74,8 @@ function migrateStorageEncoding(): void {
   }
 }
 
-// Run one-time encoding migration at module load (before any loadPicks calls).
-migrateStorageEncoding();
+// Only archived drafts can predate the encoding fix. Never reverse new picks.
+if (IS_ARCHIVED) migrateStorageEncoding();
 
 /** Sentinel prefix for incomplete (partial) brackets in localStorage. */
 const PARTIAL_PREFIX = "partial:";

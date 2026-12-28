@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useTournamentTime } from "./TournamentClock";
 
 interface DeadlineCountdownProps {
   /** Unix timestamp in seconds (DST-corrected). Returns null to show loading. */
@@ -11,15 +11,8 @@ export function DeadlineCountdown({
   deadline,
   compact = false,
 }: DeadlineCountdownProps) {
-  const effectiveDeadline = deadline;
-  const [now, setNow] = useState(Date.now());
-
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  if (effectiveDeadline === null) {
+  const now = useTournamentTime();
+  if (deadline === null || now === null) {
     if (compact) {
       return (
         <span className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">
@@ -34,8 +27,7 @@ export function DeadlineCountdown({
     );
   }
 
-  const deadlineMs = effectiveDeadline * 1000;
-  const diff = deadlineMs - now;
+  const diff = (deadline - Number(now)) * 1000;
 
   if (diff <= 0) {
     if (compact) {

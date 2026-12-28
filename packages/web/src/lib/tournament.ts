@@ -1,5 +1,5 @@
 import tournamentData from "@data/2026/men/tournament.json";
-import { SEED_ORDER } from "./constants";
+import { CONTEST_TITLE, SEED_ORDER } from "./constants";
 
 export interface FirstFourTeam {
   name: string;
@@ -29,7 +29,11 @@ export interface TournamentData {
   bracketIds: number[];
 }
 
-export const tournament: TournamentData = tournamentData as TournamentData;
+// Keep the previous season’s team order and game IDs for replay.
+export const tournament: TournamentData = {
+  ...tournamentData,
+  name: CONTEST_TITLE,
+} as TournamentData;
 
 /** Resolved display name for a team: name, FF winner, or "A/B" combo. */
 export function displayName(team: Team): string {

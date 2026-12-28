@@ -7,6 +7,8 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
 import App from "./App";
+import { TournamentClock } from "./components/TournamentClock";
+import { CONTEST_TITLE } from "./lib/constants";
 import { Providers } from "./lib/providers";
 import "./index.css";
 
@@ -22,11 +24,15 @@ console.error = (...args: unknown[]) => {
   originalError(...args);
 };
 
+document.title = `${CONTEST_TITLE} on Seismic`;
+
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
       <Providers>
-        <App />
+        <TournamentClock>
+          <App />
+        </TournamentClock>
       </Providers>
     </BrowserRouter>
   </React.StrictMode>,
