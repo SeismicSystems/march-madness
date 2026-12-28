@@ -148,7 +148,7 @@ impl KalshiRestClient {
                 quantity: *q,
             })
             .collect();
-        yes_bids.sort_by(|a, b| b.price.cmp(&a.price));
+        yes_bids.sort_by_key(|bid| std::cmp::Reverse(bid.price));
 
         // NO bids at price X → YES asks at (100 - X) cents, sorted ascending by price
         let mut yes_asks: Vec<OrderbookLevel> = raw_no
@@ -158,7 +158,7 @@ impl KalshiRestClient {
                 quantity: *q,
             })
             .collect();
-        yes_asks.sort_by(|a, b| a.price.cmp(&b.price));
+        yes_asks.sort_by_key(|ask| ask.price);
 
         debug!(
             ticker,
